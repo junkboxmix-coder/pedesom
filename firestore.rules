@@ -1,9 +1,23 @@
 rules_version = '2';
 
-// PedeSom v1 — Jukebox do Bar (um bar/festa: barId "principal")
+// euDj v1.6 — Jukebox do Bar (um bar/festa: barId "principal")
 // Princípio: validação só na tela não é segurança. Preço, modo, status
 // inicial e transições são conferidos aqui, no banco. Cliente nunca
 // marca pago/aprovado; só administrador confirma pagamento e aprova.
+// v1.6: (1) config.maxMusicas opcional (1–10) — músicas por cliente;
+// (2) cliente declara "já paguei": aguardando_pagamento ->
+// aguardando_liberacao (só próprios, modo pix, sem tocar em pagoEm/
+// aprovadoEm — declarar NÃO prova pagamento nem libera);
+// (3) dono libera pelo código/QR: aguardando_pagamento ou
+// aguardando_liberacao -> aprovado com pagoEm/aprovadoEm do servidor
+// (confirma e aprova de uma vez) ou -> recusado;
+// (4) cliente cancela também em aguardando_liberacao;
+// (5) formas de pagamento: config.aceitaPix/aceitaDinheiro opcionais
+// (pelo menos uma ligada no modo pago) e pedido.formaPagamento
+// opcional 'pix'|'dinheiro' — pedido antigo sem o campo = Pix.
+// Dinheiro nasce aguardando_liberacao (comprovante direto p/ o caixa);
+// Pix nasce aguardando_pagamento. Forma desligada na config é recusada.
+// Leitura pública continua só fila aprovado/tocando.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -29,7 +43,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['barId','nomeBar','modo','precoCentavos',
               'aprovacaoObrigatoria','pedidosPausados','duracaoMaxSeg',
               'termosBloqueados','pixChave','pixNome','pixCidade',
-              'youtubeApiKey','atualizadoEm'])
+              'youtubeApiKey','atualizadoEm','maxMusicas','aceitaPix','aceitaDinheiro'])
         && d.keys().hasAll(['barId','nomeBar','modo','precoCentavos',
               'aprovacaoObrigatoria','pedidosPausados','duracaoMaxSeg',
               'termosBloqueados','pixChave','pixNome','pixCidade',
@@ -42,9 +56,18 @@ service cloud.firestore {
         && d.aprovacaoObrigatoria is bool
         && d.pedidosPausados is bool
         && inteiro(d.duracaoMaxSeg, 60, 3600)
+        // opcional p/ não quebrar config antiga sem o campo (padrão 3 na tela)
+        && (!('maxMusicas' in d) || inteiro(d.maxMusicas, 1, 10))
+        && (!('aceitaPix' in d) || d.aceitaPix is bool)
+        && (!('aceitaDinheiro' in d) || d.aceitaDinheiro is bool)
+        && (d.modo != 'pix'
+            || (!('aceitaPix' in d) || d.aceitaPix)
+            || (!('aceitaDinheiro' in d) || d.aceitaDinheiro))
         && d.termosBloqueados is list && d.termosBloqueados.size() <= 30
         && texto(d.pixChave, 0, 77)
-        && (d.modo != 'pix' || d.pixChave.size() > 0)
+        // chave só é exigida se o Pix estiver ligado (dinheiro dispensa)
+        && (d.modo != 'pix' || ('aceitaPix' in d && d.aceitaPix == false)
+            || d.pixChave.size() > 0)
         && texto(d.pixNome, 0, 25)
         && texto(d.pixCidade, 0, 15)
         && texto(d.youtubeApiKey, 0, 100)
@@ -148,7 +171,8 @@ service cloud.firestore {
       let cfg = get(/databases/$(database)/documents/config/publico).data;
       return d.keys().hasOnly(['barId','clienteUid','nome','mesa','videoId',
               'titulo','canal','duracaoSeg','origem','modo','precoCentavos',
-              'status','codigo','criadoEm','atualizadoEm','pagoEm','aprovadoEm'])
+              'status','codigo','criadoEm','atualizadoEm','pagoEm','aprovadoEm',
+              'formaPagamento'])
         && d.keys().hasAll(['barId','clienteUid','nome','mesa','videoId',
               'titulo','canal','duracaoSeg','origem','modo','precoCentavos',
               'status','codigo','criadoEm','atualizadoEm','pagoEm','aprovadoEm'])
@@ -167,13 +191,24 @@ service cloud.firestore {
         // modo e preço conferidos contra a configuração da casa
         && d.modo == cfg.modo
         && d.precoCentavos == (cfg.modo == 'gratis' ? 0 : cfg.precoCentavos)
-        // status inicial correto: cliente nunca nasce pago/aprovado
+        // forma de pagamento: só no modo pago; antigo sem campo = Pix;
+        // forma desligada na configuração é recusada no banco
+        && (!('formaPagamento' in d)
+            || (d.modo == 'pix' && d.formaPagamento in ['pix','dinheiro']))
+        && (!('formaPagamento' in d) || d.formaPagamento != 'pix'
+            || !('aceitaPix' in cfg) || cfg.aceitaPix)
+        && (!('formaPagamento' in d) || d.formaPagamento != 'dinheiro'
+            || !('aceitaDinheiro' in cfg) || cfg.aceitaDinheiro)
+        // status inicial correto: cliente nunca nasce pago/aprovado;
+        // dinheiro nasce aguardando liberação (comprovante p/ o caixa)
         && (
           cfg.modo == 'gratis'
             ? (cfg.aprovacaoObrigatoria
                 ? d.status == 'aguardando_aprovacao'
                 : d.status == 'aprovado')
-            : d.status == 'aguardando_pagamento'
+            : (('formaPagamento' in d && d.formaPagamento == 'dinheiro')
+                ? d.status == 'aguardando_liberacao'
+                : d.status == 'aguardando_pagamento')
         )
         && d.codigo is string && d.codigo.matches('^[A-Z0-9]{6}$')
         && d.criadoEm == request.time
@@ -196,6 +231,16 @@ service cloud.firestore {
               && depois.aprovadoEm == request.time)
           ))
         || (antes.status == 'aguardando_pagamento'
+          && depois.status == 'recusado'
+          && depois.pagoEm == antes.pagoEm
+          && depois.aprovadoEm == antes.aprovadoEm)
+        // liberar pelo código/QR do comprovante (v1.6): dono conferiu o
+        // Pix e libera o grupo direto para a fila, pago+aprovado de uma vez
+        || (antes.status in ['aguardando_pagamento','aguardando_liberacao']
+          && depois.status == 'aprovado'
+          && depois.pagoEm == request.time
+          && depois.aprovadoEm == request.time)
+        || (antes.status == 'aguardando_liberacao'
           && depois.status == 'recusado'
           && depois.pagoEm == antes.pagoEm
           && depois.aprovadoEm == antes.aprovadoEm)
@@ -233,8 +278,19 @@ service cloud.firestore {
           // cliente só cancela o próprio pedido ainda pendente
           (logado()
             && resource.data.clienteUid == request.auth.uid
-            && resource.data.status in ['aguardando_pagamento','aguardando_aprovacao']
+            && resource.data.status in ['aguardando_pagamento','aguardando_liberacao','aguardando_aprovacao']
             && request.resource.data.status == 'cancelado'
+            && request.resource.data.pagoEm == resource.data.pagoEm
+            && request.resource.data.aprovadoEm == resource.data.aprovadoEm)
+          // cliente declara "já paguei" (v1.6): só próprios, só Pix, e
+          // sem marcar pago/aprovado — quem libera é o dono no caixa
+          || (logado()
+            && resource.data.clienteUid == request.auth.uid
+            && resource.data.modo == 'pix'
+            && (!('formaPagamento' in resource.data)
+                || resource.data.formaPagamento == 'pix')
+            && resource.data.status == 'aguardando_pagamento'
+            && request.resource.data.status == 'aguardando_liberacao'
             && request.resource.data.pagoEm == resource.data.pagoEm
             && request.resource.data.aprovadoEm == resource.data.aprovadoEm)
           || (ehAdmin() && transicaoAdmin(resource.data, request.resource.data))

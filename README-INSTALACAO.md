@@ -1,4 +1,4 @@
-# euDj v1.5 — Peça sua música (jukebox do bar/festa)
+# euDj v1.6 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o dono aprova no caixa e a música toca no telão (YouTube
@@ -171,8 +171,10 @@ depois** da atração.
 - [ ] Pedir de **outro celular**, aprovar no caixa, ouvir tocar.
 - [ ] Testar **Pular** e **Pausar pedidos** (pausa durante DJ/cantor).
 - [ ] Modo de cobrança definido e testado (grátis, ficha ou Pix).
-- [ ] No Pix: selecionar 3 músicas, conferir o total somado num QR só,
-      confirmar uma vez no Dono e ver as 3 entrarem juntas.
+- [ ] No Pix: selecionar as músicas (quantidade definida em
+      Configurações), conferir o total somado num QR só, tocar em
+      **Já paguei — confirmar pagamento**, mostrar o código/QR do
+      comprovante no caixa e liberar pelo **Liberar músicas** do Dono.
 - [ ] **Plano B se a internet cair:** playlist baixada/pen drive do DJ ou
       som ambiente da casa assumem; o jukebox volta quando a internet
       voltar. Não prometa pedido pelo celular sem internet.
@@ -194,21 +196,43 @@ depois** da atração.
 
 - **Cliente:** QR → busca ou cola o link ou escolhe da playlist → botão
   **Pedir**. No modo **Pix**, cada **Pedir** adiciona a música a uma
-  seleção de **até 3 músicas**: a barra fixa mostra "2 de 3 músicas •
-  Total R$ X", dá para remover e o botão **Pagar com Pix** cria o
-  pedido do grupo com **um Pix só pela soma** (ex.: 3 × R$ 1,00 =
-  R$ 3,00) e um código de 6 letras. Com 1 música também finaliza.
-  Quarta música e música repetida na seleção são bloqueadas com aviso.
-  Em **Meus pedidos**, o grupo aparece num card só, com um QR do total;
-  **Cancelar** cancela o grupo inteiro ainda aguardando pagamento.
+  seleção cuja quantidade o **dono define em Configurações**
+  (**Músicas por cliente (por Pix)**, 1–10, padrão 3; o **Tamanho
+  máximo da música (minutos)** também é do dono): a barra fixa mostra
+  "2 de 3 músicas • Total R$ X", dá para remover e o botão **Pagar com
+  Pix** cria o pedido do grupo com **um Pix só pela soma** (ex.: 3 ×
+  R$ 1,00 = R$ 3,00) e um código de 6 dígitos. Com 1 música também
+  finaliza. Música acima do limite e repetida na seleção são
+  bloqueadas com aviso. Ao finalizar, o cliente escolhe a forma nos
+  botões grandes **Pagar com Pix** ou **Pagar em dinheiro** (o dono
+  liga/desliga cada forma em Configurações — **Aceitar Pix** /
+  **Aceitar dinheiro no caixa**, pelo menos uma ligada; forma
+  desligada some da tela). Em **dinheiro** não há QR de pagamento: o
+  comprovante aparece direto com código + QR + total e "Pague em
+  dinheiro no caixa e mostre este código"; o caixa lê/digita, confere
+  o dinheiro e libera o grupo inteiro. A forma escolhida fica gravada
+  no pedido e aparece no comprovante e no card do dono, para o caixa
+  saber o que conferir. No Pix, depois de pagar, o cliente toca em **Já
+  paguei — confirmar pagamento** e o sistema devolve o **comprovante**:
+  código de 6 dígitos em destaque + QR + total e músicas, com o aviso
+  "Mostre este código no caixa para liberar suas músicas". Esse clique
+  **não prova pagamento** — só avisa; quem libera é o caixa conferindo
+  o Pix. **Cancelar** cancela o grupo inteiro ainda aguardando.
   Na ficha, cada música continua com seu código, como antes.
   Acompanha o estado e a posição em **Meus pedidos**.
-- **Dono/caixa:** em **Aguardando pagamento**, o grupo Pix aparece num
-  card só com as músicas e o total: um toque em **Pix recebido**
-  confirma o grupo inteiro (nunca confirmar 3 vezes); **Recusar**
-  recusa o grupo. Depois de pago, aprova música a música ou recusa,
-  pula, pausa na atração, limpa o histórico. Só o caixa confirma
-  pagamento — cliente nunca marca pago.
+- **Dono/caixa:** em **Liberar músicas**, lê o QR do comprovante do
+  cliente pela câmera (quando o aparelho/navegador suporta) ou digita
+  o código de 6 dígitos e toca **Buscar**: aparecem músicas,
+  cliente/mesa e total; um toque em **Conferi o Pix — liberar
+  músicas** (ou **Recebi o dinheiro — liberar músicas**) confirma o
+  pagamento e põe o grupo inteiro na fila de uma
+  vez. Código errado, inexistente ou já liberado mostra aviso e nada
+  muda; dois clientes com o mesmo código aparecem separados para
+  escolher pelo nome/mesa/total (o QR já identifica o cliente certo).
+  Em **Aguardando pagamento / liberação**, o grupo Pix continua num
+  card só: **Pix recebido**/**Liberar músicas** confirma o grupo
+  inteiro; **Recusar** recusa o grupo. Pula, pausa na atração, limpa o
+  histórico. Só o caixa confirma pagamento — cliente nunca marca pago.
 - **Telão:** tocando agora, próximas 3 e QR do cliente. Avança sozinho,
   obedece o pular do dono e toca a playlist da casa com a fila vazia.
 - Duplicada: o sistema bloqueia música já pendente/na fila que o cliente
@@ -227,7 +251,13 @@ depois** da atração.
   **Pix recebido**. O total é a soma dos preços unitários gravados em
   cada pedido do grupo; se o preço mudar depois, o Pix já gerado não
   muda. Grupo é amarrado por cliente + código, sem campo novo no
-  banco — as regras não mudaram na v1.5.
+  pedido. Na v1.6 as regras mudaram: `maxMusicas` opcional na
+  configuração, estado `aguardando_liberacao` (cliente declara que
+  pagou, sem marcar pago/aprovado) e liberação pelo dono direto para
+  a fila. **Publique as regras novas ANTES do site v1.6**; sem elas, o
+  "já paguei", a liberação e salvar a quantidade são recusados pelo
+  banco. Leitura do QR pela câmera depende do aparelho/navegador
+  (BarcodeDetector); sem suporte, o código digitado resolve.
 - Sem App Check/rate limit ainda: escrita pública de pedido tem
   validação nas regras, mas spam em massa só se freia de verdade com
   App Check no console (passo futuro recomendado).

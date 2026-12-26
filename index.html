@@ -135,7 +135,7 @@ button.btn svg{width:22px;height:22px;flex:0 0 auto}
 .acoes-pedido button{flex:1 1 0;min-height:52px;font-size:16px;padding:10px 8px}
 .item-dono .info{min-width:0}
 .item-dono .acoes{flex:0 0 148px}
-/* ---- v1.5: até 3 músicas no mesmo Pix (soma) ---- */
+/* ---- v1.5/v1.6: músicas no mesmo Pix pela soma (qtd. do dono) ---- */
 .lista-grupo{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
 .lista-grupo li{font-weight:700;line-height:1.3;overflow-wrap:break-word}
 .total-grupo{font-weight:900;color:var(--ouro2)}
@@ -163,6 +163,25 @@ body.modo-telao .selecao-pix{display:none!important}
 .estado-vazio{color:var(--suave);text-align:center;padding:18px 8px}
 .status{font-weight:800}
 .status.aguardando_pagamento{color:var(--azul)}
+.status.aguardando_liberacao{color:var(--ouro2)}
+/* ---- v1.6: comprovante p/ caixa liberar + liberar no dono ---- */
+.comprovante{width:100%;display:flex;flex-direction:column;gap:8px;align-items:center;
+  border:2px dashed var(--ouro);border-radius:16px;padding:16px 12px;background:rgba(0,0,0,.3)}
+.comprovante[hidden]{display:none}
+.comprovante .codigo-grande{font-size:44px;font-weight:900;letter-spacing:6px;color:var(--ouro2);line-height:1.1}
+.comprovante p{margin:0;text-align:center;color:var(--suave)}
+.comprovante .total-grupo{font-size:20px}
+.btn-ja-paguei{width:100%;min-height:60px;font-size:19px}
+.formas-pagamento{display:flex;gap:10px}
+.formas-pagamento button{flex:1 1 0;min-height:60px;font-size:19px}
+.formas-pagamento button[hidden]{display:none}
+.liberar-linha{display:grid;grid-template-columns:1fr 128px;gap:10px}
+.liberar-linha input{text-transform:uppercase;letter-spacing:4px;font-weight:900;font-size:20px;text-align:center}
+#camera-qr{width:100%;border-radius:14px;margin-top:10px;background:#000}
+#camera-qr[hidden]{display:none}
+.liberar-msg{font-weight:800;text-align:center}
+.liberar-msg.erro{color:var(--vermelho)}
+.liberar-msg.ok{color:var(--verde)}
 .status.aguardando_aprovacao{color:var(--ouro2)}
 .status.aprovado{color:var(--verde)}
 .status.tocando{color:var(--verde)}
@@ -342,12 +361,15 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
 
     <div class="selecao-pix" id="selecao-pix" hidden aria-live="polite">
       <div class="selecao-cabeca">
-        <strong id="selecao-titulo">0 de 3 músicas</strong>
+        <strong id="selecao-titulo">0 músicas</strong>
         <span class="selecao-total" id="selecao-total">Total R$ 0,00</span>
       </div>
       <ul class="selecao-lista" id="selecao-lista"></ul>
-      <p class="selecao-ajuda" id="selecao-ajuda">Escolha até 3 músicas e pague a soma num Pix só.</p>
-      <button type="button" class="btn" id="btn-pagar-pix">Pagar com Pix</button>
+      <p class="selecao-ajuda" id="selecao-ajuda">Escolha as músicas e como vai pagar a soma.</p>
+      <div class="formas-pagamento">
+        <button type="button" class="btn" id="btn-pagar-pix">Pagar com Pix</button>
+        <button type="button" class="btn sec" id="btn-pagar-dinheiro">Pagar em dinheiro</button>
+      </div>
     </div>
   </section>
 
@@ -419,7 +441,21 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
       </div>
 
       <div class="card">
-        <h2>Aguardando pagamento</h2>
+        <h2>Liberar músicas</h2>
+        <p>Cliente pagou o Pix e mostrou o comprovante? Leia o QR dele ou digite o código de 6 dígitos, confira o Pix recebido e libere.</p>
+        <button type="button" class="btn" id="btn-ler-qr">Ler QR do cliente</button>
+        <video id="camera-qr" playsinline muted hidden></video>
+        <label for="liberar-codigo">Ou digite o código de 6 dígitos</label>
+        <div class="liberar-linha">
+          <input type="text" id="liberar-codigo" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABC123">
+          <button type="button" class="btn sec" id="btn-buscar-codigo">Buscar</button>
+        </div>
+        <p class="liberar-msg" id="liberar-msg"></p>
+        <div class="lista" id="liberar-resultado"></div>
+      </div>
+
+      <div class="card">
+        <h2>Aguardando pagamento / liberação</h2>
         <div class="lista" id="dono-pagamentos"></div>
       </div>
 
@@ -447,10 +483,15 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
         <label for="cfg-preco">Preço (digite com vírgula, ex.: 2,50)</label>
         <input type="text" id="cfg-preco" inputmode="decimal" autocomplete="off" placeholder="2,00">
         <label class="check"><input type="checkbox" id="cfg-aprovacao"> Aprovação obrigatória antes de entrar na fila</label>
-        <label for="cfg-duracao">Duração máxima da música (minutos)</label>
+        <label for="cfg-max-musicas">Músicas por cliente (por Pix)</label>
+        <input type="number" id="cfg-max-musicas" min="1" max="10" step="1">
+        <label for="cfg-duracao">Tamanho máximo da música (minutos)</label>
         <input type="number" id="cfg-duracao" min="1" max="60" step="1">
         <label for="cfg-termos">Termos bloqueados (um por linha)</label>
         <textarea id="cfg-termos" placeholder="Ex.: nome que não pode tocar"></textarea>
+        <h3 style="margin-top:20px">Formas de pagamento</h3>
+        <label class="check"><input type="checkbox" id="cfg-aceita-pix"> Aceitar Pix</label>
+        <label class="check"><input type="checkbox" id="cfg-aceita-dinheiro"> Aceitar dinheiro no caixa</label>
         <h3 style="margin-top:20px">Pix da casa</h3>
         <p>Salve aqui no sistema. Nunca mande a chave pelo chat.</p>
         <label for="cfg-pix-chave">Chave Pix</label>
@@ -498,13 +539,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.5 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.6 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.5 — Peça sua música (jukebox do bar/festa)
+   euDj v1.6 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -522,7 +563,14 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.5";
+const VERSAO = "1.6";
+/* Pix automático (Mercado Pago via Cloudflare Worker):
+   vazio = confirmação manual atual, sem mudar nada.
+   Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
+   o QR vem do Mercado Pago e o pagamento aprovado entra na fila sozinho.
+   NUNCA cole token/segredo aqui: segredo vive só no Worker. */
+const URL_WORKER_PIX = "";
+function pixAutomaticoLigado(){ return !!URL_WORKER_PIX && !estado.modoLocal; }
 
 /* ---------------- utilidades puras ---------------- */
 function esc(s){
@@ -910,12 +958,15 @@ const CONFIG_PADRAO = {
   aprovacaoObrigatoria: true,   // ligado por padrão: dono aprova antes da fila
   pedidosPausados: false,
   duracaoMaxSeg: 420,
+  maxMusicas: 3,   // músicas por cliente (por Pix); dono define 1–10
+  aceitaPix: true, aceitaDinheiro: true, // formas no modo pago; dono liga/desliga
   termosBloqueados: [],
   pixChave: "", pixNome: "", pixCidade: "",
   youtubeApiKey: ""
 };
 const STATUS_TEXTO = {
   aguardando_pagamento: "Aguardando pagamento",
+  aguardando_liberacao: "Aguardando liberação no caixa",
   aguardando_aprovacao: "Aguardando aprovação do dono",
   aprovado: "Na fila",
   tocando: "Tocando agora",
@@ -924,7 +975,7 @@ const STATUS_TEXTO = {
   cancelado: "Cancelado por você",
   erro: "Não deu para tocar"
 };
-const STATUS_ATIVOS = ["aguardando_pagamento","aguardando_aprovacao","aprovado","tocando"];
+const STATUS_ATIVOS = ["aguardando_pagamento","aguardando_liberacao","aguardando_aprovacao","aprovado","tocando"];
 let estado = {
   pronto: false,
   modoLocal: true,
@@ -1000,6 +1051,7 @@ function criarLojaLocal(){
   };
   return {
     iniciar: function(){ salvar(); publicar(); },
+    obterIdToken: async function(){ return null; }, // modo local: sem Pix automático
     criarPedido: async function(p){
       p.id = "p" + Date.now().toString(36) + gerarCodigo().toLowerCase();
       p.criadoEmMs = Date.now(); p.atualizadoEmMs = Date.now();
@@ -1088,6 +1140,8 @@ async function criarLojaFirebase(){
     // configuração pública: 1 documento
     pararListeners.push(F.onSnapshot(F.doc(db,"config","publico"), function(snap){
       if(snap.exists()){
+        estado.configTemMaxMusicas = "maxMusicas" in snap.data();
+        estado.configTemFormas = "aceitaPix" in snap.data() || "aceitaDinheiro" in snap.data();
         estado.config = Object.assign({}, CONFIG_PADRAO, snap.data());
         estado.configExiste = true;
       }else{
@@ -1159,6 +1213,10 @@ async function criarLojaFirebase(){
     },
     garantirAnonimo: async function(){
       if(!auth.currentUser) await authMod.signInAnonymously(auth);
+    },
+    obterIdToken: async function(){
+      await this.garantirAnonimo();
+      return auth.currentUser ? auth.currentUser.getIdToken() : null;
     },
     entrarDono: async function(email, senha){
       const cred = await authMod.signInWithEmailAndPassword(auth, email, senha);
@@ -1265,9 +1323,15 @@ async function criarLojaFirebase(){
       await lote.commit();
     },
     salvarConfig: async function(cfg){
-      await F.setDoc(F.doc(db,"config","publico"),
-        Object.assign({}, estado.config, cfg, {barId: BAR_ID, atualizadoEm: F.serverTimestamp()}),
-        {merge:false});
+      const doc = Object.assign({}, estado.config, cfg,
+        {barId: BAR_ID, atualizadoEm: F.serverTimestamp()});
+      // config antiga sem maxMusicas + regras antigas: só grava o campo
+      // quando o dono salva as configurações (regras v1.6 já publicadas)
+      if(!estado.configTemMaxMusicas && !("maxMusicas" in cfg)) delete doc.maxMusicas;
+      if(!estado.configTemFormas && !("aceitaPix" in cfg) && !("aceitaDinheiro" in cfg)){
+        delete doc.aceitaPix; delete doc.aceitaDinheiro;
+      }
+      await F.setDoc(F.doc(db,"config","publico"), doc, {merge:false});
     },
     adicionarCatalogo: async function(item){
       await F.addDoc(F.collection(db,"catalogo"), Object.assign({}, item, {
@@ -1285,9 +1349,20 @@ async function criarLojaFirebase(){
 let visaoAtual = "cliente";
 let resultadosBusca = [];
 let previaLink = null;
-let selecaoPix = [];        // até 3 músicas aguardando o Pix único (só no modo Pix)
+let selecaoPix = [];        // músicas aguardando o Pix único (só no modo Pix)
 let finalizandoPix = false;
-const MAX_MUSICAS_PIX = 3;
+/* Quantidade por cliente definida pelo dono (config.maxMusicas, 1–10).
+   Config antiga sem o campo cai no padrão 3. */
+function maxMusicas(){
+  const n = parseInt(estado.config.maxMusicas, 10);
+  return Number.isFinite(n) ? Math.min(10, Math.max(1, n)) : 3;
+}
+/* Formas de pagamento no modo pago (config antiga sem os campos = as duas).
+   Pedido antigo sem formaPagamento = Pix (fluxo original). */
+function aceitaPix(){ return estado.config.aceitaPix !== false; }
+function aceitaDinheiro(){ return estado.config.aceitaDinheiro !== false; }
+function formaDoPedido(p){ return p && p.formaPagamento === "dinheiro" ? "dinheiro" : "pix"; }
+function rotuloForma(p){ return formaDoPedido(p) === "dinheiro" ? "Dinheiro" : "Pix"; }
 
 /* Grupo Pix = mesmo cliente + mesmo código + mesmo status + modo pix.
    Sem campo novo no banco: o código de 6 caracteres amarra o grupo.
@@ -1296,7 +1371,35 @@ function chaveGrupoPix(p){
   return [p.clienteUid||"", p.codigo||"", p.status||"", p.modo||""].join("|");
 }
 function ehGrupoPix(p){
-  return p && p.modo === "pix" && p.status === "aguardando_pagamento";
+  return p && p.modo === "pix"
+    && (p.status === "aguardando_pagamento" || p.status === "aguardando_liberacao");
+}
+/* Comprovante do cliente: identifica o grupo (código + cliente) para o
+   caixa liberar. Sem dado pessoal, sem chave Pix, sem valor. */
+function conteudoComprovante(grupo){
+  const p = grupo[0];
+  return "EUDJ1|" + p.codigo + "|" + (p.clienteUid || "");
+}
+function lerComprovante(texto){
+  const t = String(texto || "").trim();
+  const m = /^EUDJ1\|([A-Za-z0-9]{6})\|(.+)$/.exec(t);
+  if(m) return {codigo: m[1].toUpperCase(), clienteUid: m[2]};
+  if(/^[A-Za-z0-9]{6}$/.test(t)) return {codigo: t.toUpperCase(), clienteUid: ""};
+  return null;
+}
+/* Grupos Pix liberáveis com esse código (e cliente, se o QR trouxe).
+   Mesmo código de outro cliente volta como grupo separado. */
+function buscarGruposPorCodigo(codigo, clienteUid){
+  const cod = String(codigo || "").trim().toUpperCase();
+  const achados = estado.pedidos.filter(p=>ehGrupoPix(p) && p.codigo === cod
+    && (!clienteUid || p.clienteUid === clienteUid));
+  const porCliente = {};
+  ordenarPedidos(achados).forEach(function(p){
+    const chave = p.clienteUid + "|" + p.status;
+    if(!porCliente[chave]) porCliente[chave] = [];
+    porCliente[chave].push(p);
+  });
+  return Object.values(porCliente);
 }
 function grupoDoPedido(id){
   const alvo = estado.pedidos.find(p=>p.id===id);
@@ -1361,7 +1464,11 @@ function textoModo(){
   const c = estado.config;
   if(c.modo === "gratis") return "Pedidos grátis";
   if(c.modo === "ficha") return "Ficha no caixa: " + formatarPreco(c.precoCentavos) + " por música";
-  return "Pix: " + formatarPreco(c.precoCentavos) + " por música • até 3 num Pix só";
+  const max = maxMusicas();
+  const formas = aceitaPix() && aceitaDinheiro() ? "Pix ou dinheiro"
+    : (aceitaDinheiro() ? "Dinheiro no caixa" : "Pix" + (pixAutomaticoLigado() ? " automático" : ""));
+  return formas + ": " + formatarPreco(c.precoCentavos) + " por música • "
+    + (max === 1 ? "1 música por pedido" : "até " + max + " num pagamento só");
 }
 function renderizarTudo(){
   $("aviso-modo").hidden = !estado.modoLocal;
@@ -1414,6 +1521,42 @@ function posicaoNaFila(pedido){
   if(i < 0) return "";
   return "Posição " + (i+1) + " da fila" + (tocando ? " (depois da que está tocando)" : "");
 }
+/* QR do Mercado Pago por grupo (só com URL_WORKER_PIX preenchida).
+   O navegador manda só o código do grupo + login do cliente;
+   valor e músicas o Worker confere no banco. */
+const pixAutomaticoCache = {}; // codigo -> {estado, qrCode, totalCentavos}
+function garantirPixAutomatico(grupo){
+  if(!pixAutomaticoLigado() || !grupo.length) return null;
+  const codigo = grupo[0].codigo;
+  const atual = pixAutomaticoCache[codigo];
+  if(atual) return atual;
+  const registro = {estado:"carregando", qrCode:"", totalCentavos:0};
+  pixAutomaticoCache[codigo] = registro;
+  (async function(){
+    try{
+      const token = loja && loja.obterIdToken ? await loja.obterIdToken() : null;
+      if(!token) throw new Error("sem login");
+      const controle = ("AbortController" in window) ? new AbortController() : null;
+      const relogio = controle ? setTimeout(()=>controle.abort(), 12000) : null;
+      const resp = await fetch(URL_WORKER_PIX.replace(/\/+$/,"") + "/criar-pix", {
+        method: "POST",
+        headers: {"content-type":"application/json", "authorization":"Bearer " + token},
+        body: JSON.stringify({codigo: codigo}),
+        signal: controle ? controle.signal : undefined
+      });
+      if(relogio) clearTimeout(relogio);
+      const dados = await resp.json().catch(()=>null);
+      if(!resp.ok || !dados || !dados.qrCode) throw new Error("worker");
+      registro.estado = "pronto";
+      registro.qrCode = dados.qrCode;
+      registro.totalCentavos = dados.totalCentavos || 0;
+    }catch(e){
+      registro.estado = "erro"; // cai para o Pix manual + caixa, sem travar a festa
+    }
+    renderizarPedidos();
+  })();
+  return registro;
+}
 function renderizarPedidos(){
   // cliente: grupo Pix aguardando vira UM card (pedido avulso = grupo de 1)
   const meus = meusPedidos().filter(p=>STATUS_ATIVOS.indexOf(p.status)>=0 || p.status==="tocada");
@@ -1430,7 +1573,8 @@ function renderizarPedidos(){
       if(pos) extra += " • " + esc(pos);
       let titulo;
       if(grupo.length > 1){
-        titulo = '<div class="titulo">' + grupo.length + ' músicas no mesmo Pix</div>'
+        titulo = '<div class="titulo">' + grupo.length + (p.modo === "pix"
+          ? ' músicas • ' + rotuloForma(p) : ' músicas') + '</div>'
           + '<ol class="lista-grupo">' + grupo.map(function(g,i){
               return '<li>' + (i+1) + '. ' + esc(g.titulo) + '</li>';
             }).join("") + '</ol>';
@@ -1440,8 +1584,41 @@ function renderizarPedidos(){
       }
       let pagamento = "";
       let botaoCopiar = "";
-      if(ehGrupoPix(p)){
-        if(estado.config.pixChave){
+      let botaoJaPaguei = "";
+      if(ehGrupoPix(p) && p.status === "aguardando_liberacao"){
+        // comprovante: código grande + QR p/ o caixa ler e liberar
+        const emDinheiro = formaDoPedido(p) === "dinheiro";
+        pagamento = '<div class="comprovante" id="comprovante-' + esc(p.id) + '">'
+          + '<p><b>' + (emDinheiro
+              ? 'Pague em dinheiro no caixa e mostre este código'
+              : 'Mostre este código no caixa para liberar suas músicas') + '</b></p>'
+          + '<div class="codigo-grande">' + esc(p.codigo) + '</div>'
+          + '<div class="qr-caixa qr-pedido"><canvas width="260" height="260" data-comprovante-qr="' + esc(p.id) + '"></canvas></div>'
+          + '<p class="total-grupo">Total ' + esc(formatarPreco(total)) + ' • ' + rotuloForma(p) + '</p>'
+          + '<p>' + (emDinheiro
+              ? 'Quem libera é o caixa, ao receber o dinheiro.'
+              : 'Você avisou que pagou. Quem libera é o caixa, conferindo o Pix recebido.') + '</p></div>';
+      }else if(ehGrupoPix(p)){
+        const auto = garantirPixAutomatico(grupo);
+        if(auto && auto.estado === "pronto"){
+          pagamento = '<div class="pagamento-pedido">'
+            + (auto && auto.estado === "erro"
+                ? '<p>Confirmação automática indisponível agora. Pague o Pix abaixo e mostre o código no caixa, ou '
+                  + '<button type="button" class="btn sec" data-acao="tentar-pix-auto" data-id="' + esc(p.codigo) + '">tentar automático de novo</button></p>'
+                : '')
+            + '<div class="linha-codigo"><span>Pague o Pix'
+            + (grupo.length > 1 ? ' de <b>' + esc(formatarPreco(total)) + '</b> (' + grupo.length + ' × ' + esc(formatarPreco(p.precoCentavos)) + ')' : '')
+            + ' — confirmação automática, entra na fila sozinho:</span>'
+            + '<span class="codigo">' + esc(p.codigo) + '</span></div>'
+            + '<div class="qr-caixa qr-pedido"><canvas width="260" height="260" data-pix-auto="' + esc(p.id) + '"></canvas></div>'
+            + '<details class="ver-codigo"><summary>Ver código Pix</summary>'
+            + '<div class="copia-cola" id="pix-cola-' + esc(p.id) + '"></div></details></div>';
+          botaoCopiar = '<button type="button" class="btn" data-acao="copiar-pix" data-id="' + esc(p.id) + '">Copiar Pix</button>';
+        }else if(auto && auto.estado === "carregando"){
+          pagamento = '<div class="pagamento-pedido"><div class="linha-codigo">'
+            + '<span>Gerando o Pix automático de <b>' + esc(formatarPreco(total)) + '</b>…</span>'
+            + '<span class="codigo">' + esc(p.codigo) + '</span></div></div>';
+        }else if(estado.config.pixChave){
           pagamento = '<div class="pagamento-pedido">'
             + '<div class="linha-codigo"><span>Pague o Pix'
             + (grupo.length > 1 ? ' de <b>' + esc(formatarPreco(total)) + '</b> (' + grupo.length + ' × ' + esc(formatarPreco(p.precoCentavos)) + ')' : '')
@@ -1451,6 +1628,7 @@ function renderizarPedidos(){
             + '<details class="ver-codigo"><summary>Ver código Pix</summary>'
             + '<div class="copia-cola" id="pix-cola-' + esc(p.id) + '"></div></details></div>';
           botaoCopiar = '<button type="button" class="btn" data-acao="copiar-pix" data-id="' + esc(p.id) + '">Copiar Pix</button>';
+          botaoJaPaguei = '<button type="button" class="btn verde btn-ja-paguei" data-acao="ja-paguei" data-id="' + esc(p.id) + '">Já paguei — confirmar pagamento</button>';
         }else{
           pagamento = '<div class="pagamento-pedido"><p>Pix ainda não configurado pela casa. Fale com o caixa e mostre o código <b>' + esc(p.codigo) + '</b>.</p></div>';
         }
@@ -1461,9 +1639,12 @@ function renderizarPedidos(){
           + '<span class="codigo">' + esc(p.codigo) + '</span></div></div>';
       }
       let botoes = "";
-      if(botaoCopiar || p.status==="aguardando_pagamento" || p.status==="aguardando_aprovacao"){
+      if(botaoCopiar || p.status==="aguardando_pagamento" || p.status==="aguardando_liberacao" || p.status==="aguardando_aprovacao"){
         const rotuloCancelar = grupo.length > 1 ? "Cancelar as " + grupo.length : "Cancelar";
-        botoes = '<div class="acoes-pedido">' + botaoCopiar
+        const botaoComprovante = p.status === "aguardando_liberacao"
+          ? '<button type="button" class="btn sec" data-acao="alternar-comprovante" data-id="' + esc(p.id) + '">Ocultar comprovante</button>'
+          : "";
+        botoes = botaoJaPaguei + '<div class="acoes-pedido">' + botaoCopiar + botaoComprovante
           + '<button type="button" class="btn sec" data-acao="cancelar-pedido" data-id="' + esc(p.id) + '">' + rotuloCancelar + '</button></div>';
       }
       return '<div class="item item-pedido"><div class="info">' + titulo
@@ -1483,6 +1664,25 @@ function renderizarPedidos(){
       if(cola) cola.textContent = payload;
       canvas.setAttribute("data-payload", payload);
     });
+    caixa.querySelectorAll("canvas[data-comprovante-qr]").forEach(function(canvas){
+      const grupo = grupoDoPedido(canvas.getAttribute("data-comprovante-qr"))
+        .filter(g=>g.clienteUid === estado.clienteUid);
+      if(!grupo.length) return;
+      const conteudo = conteudoComprovante(grupo);
+      desenharQR(canvas, conteudo);
+      canvas.setAttribute("data-payload", conteudo);
+    });
+    caixa.querySelectorAll("canvas[data-pix-auto]").forEach(function(canvas){
+      const grupo = grupoDoPedido(canvas.getAttribute("data-pix-auto"))
+        .filter(g=>g.clienteUid === estado.clienteUid);
+      if(!grupo.length) return;
+      const auto = pixAutomaticoCache[grupo[0].codigo];
+      if(!auto || auto.estado !== "pronto" || !auto.qrCode) return;
+      desenharQR(canvas, auto.qrCode);
+      const cola = $("pix-cola-" + grupo[0].id);
+      if(cola) cola.textContent = auto.qrCode;
+      canvas.setAttribute("data-payload", auto.qrCode);
+    });
   }
   renderizarListasDono();
   renderizarTelao();
@@ -1497,10 +1697,12 @@ function avisoDuplicada(p){
   return outra ? '<br><b style="color:var(--vermelho)">Atenção: essa música já está na fila/pedidos.</b>' : "";
 }
 function renderizarListasDono(){
-  const pagamentos = ordenarPedidos(estado.pedidos.filter(p=>p.status==="aguardando_pagamento"));
+  const pagamentos = ordenarPedidos(estado.pedidos.filter(p=>p.status==="aguardando_pagamento" || p.status==="aguardando_liberacao"));
   $("dono-pagamentos").innerHTML = pagamentos.length ? agruparParaExibir(pagamentos).map(function(grupo){
     const p = grupo[0];
-    const rotulo = p.modo === "pix" ? "Pix recebido" : "Ficha recebida";
+    const rotulo = p.status === "aguardando_liberacao" ? "Liberar músicas"
+      : (p.modo === "pix" ? "Pix recebido" : "Ficha recebida");
+    const formaTxt = p.modo === "pix" ? " • " + rotuloForma(p) : "";
     if(grupo.length === 1){
       return '<div class="item item-dono"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
         + '<div class="detalhe">' + detalhePedidoDono(p) + avisoDuplicada(p) + '</div></div>'
@@ -1510,13 +1712,19 @@ function renderizarListasDono(){
     const total = totalPedidos(grupo);
     const quem = [p.nome, p.mesa ? "mesa " + p.mesa : ""].filter(Boolean).join(" • ");
     return '<div class="item item-dono item-dono-grupo"><div class="info">'
-      + '<div class="titulo">Pix • ' + grupo.length + ' músicas • Total ' + esc(formatarPreco(total)) + '</div>'
+      + '<div class="titulo">' + rotuloForma(p) + ' • ' + grupo.length + ' músicas • Total ' + esc(formatarPreco(total)) + '</div>'
       + '<ol class="lista-grupo">' + grupo.map(function(g,i){
           return '<li>' + (i+1) + '. ' + esc(g.titulo) + avisoDuplicada(g) + '</li>';
         }).join("") + '</ol>'
       + '<div class="detalhe">' + esc(quem || "Sem nome") + ' • código ' + esc(p.codigo)
-      + ' • ' + grupo.length + ' × ' + esc(formatarPreco(p.precoCentavos)) + '</div></div>'
-      + '<div class="acoes"><button type="button" class="btn verde" data-acao="confirmar-pagamento" data-id="' + esc(p.id) + '">Pix recebido</button>'
+      + ' • ' + grupo.length + ' × ' + esc(formatarPreco(p.precoCentavos))
+      + (p.status === "aguardando_liberacao"
+          ? (formaDoPedido(p) === "dinheiro"
+              ? ' • <b>pagamento em dinheiro no caixa</b>'
+              : ' • <b>cliente avisou que pagou — confira o Pix</b>')
+          : '')
+      + '</div></div>'
+      + '<div class="acoes"><button type="button" class="btn verde" data-acao="confirmar-pagamento" data-id="' + esc(p.id) + '">' + rotulo + '</button>'
       + '<button type="button" class="btn perigo" data-acao="recusar-pedido" data-id="' + esc(p.id) + '">Recusar as ' + grupo.length + '</button></div></div>';
   }).join("") : '<div class="estado-vazio">Nenhum pagamento aguardando.</div>';
 
@@ -1541,6 +1749,7 @@ function renderizarListasDono(){
       + '<div class="acoes"><button type="button" class="btn perigo" data-acao="recusar-pedido" data-id="' + esc(p.id) + '">Remover</button></div></div>';
   }).join("");
   $("dono-fila").innerHTML = htmlFila || '<div class="estado-vazio">Fila vazia. O telão toca a playlist da casa.</div>';
+  atualizarResultadoLiberacao();
   $("btn-pausar").textContent = estado.config.pedidosPausados ? "Liberar pedidos" : "Pausar pedidos";
   $("btn-pausar").className = estado.config.pedidosPausados ? "btn verde" : "btn perigo";
 }
@@ -1600,6 +1809,9 @@ function preencherFormConfig(){
   $("cfg-modo").value = c.modo || "gratis";
   $("cfg-preco").value = precoParaCampo(c.precoCentavos);
   $("cfg-aprovacao").checked = !!c.aprovacaoObrigatoria;
+  $("cfg-max-musicas").value = maxMusicas();
+  $("cfg-aceita-pix").checked = aceitaPix();
+  $("cfg-aceita-dinheiro").checked = aceitaDinheiro();
   $("cfg-duracao").value = Math.round((c.duracaoMaxSeg||420)/60);
   $("cfg-termos").value = (c.termosBloqueados||[]).join("\n");
   $("cfg-pix-chave").value = c.pixChave || "";
@@ -1626,22 +1838,26 @@ function validarPedido(musica, contexto){
   const duplicada = estado.pedidos.find(p=>p.videoId===musica.videoId && STATUS_ATIVOS.indexOf(p.status)>=0
     && (estado.modoLocal || p.clienteUid===estado.clienteUid || p.status==="aprovado" || p.status==="tocando"));
   if(duplicada) return "Essa música já está nos pedidos ou na fila.";
-  if(contexto === "selecao" && selecaoPix.length >= MAX_MUSICAS_PIX)
-    return "Limite de 3 músicas no mesmo Pix. Toque em Pagar com Pix ou remova uma da seleção.";
+  const max = maxMusicas();
+  if(contexto === "selecao" && selecaoPix.length >= max)
+    return "Limite de " + max + (max === 1 ? " música" : " músicas") + " no mesmo Pix. Toque em Pagar com Pix ou remova uma da seleção.";
   const meusAtivos = meusPedidos().filter(p=>STATUS_ATIVOS.indexOf(p.status)>=0);
   const ocupados = meusAtivos.length + (contexto === "selecao" ? selecaoPix.length : 0);
-  if(ocupados >= MAX_MUSICAS_PIX)
-    return "Você já tem 3 pedidos na fila. Espere um tocar.";
-  if(c.modo === "pix" && !c.pixChave)
+  if(ocupados >= max)
+    return "Você já tem " + max + (max === 1 ? " pedido" : " pedidos") + " na fila. Espere um tocar.";
+  if(c.modo === "pix" && !aceitaPix() && !aceitaDinheiro())
+    return "Nenhuma forma de pagamento ligada. Fale com o caixa.";
+  if(c.modo === "pix" && aceitaPix() && !aceitaDinheiro() && !c.pixChave && !pixAutomaticoLigado())
     return "Pix ainda não configurado pela casa. Fale com o caixa.";
   return "";
 }
-function montarPedido(musica, origem, codigo){
+function montarPedido(musica, origem, codigo, forma){
   const c = estado.config;
+  const formaPagamento = c.modo === "pix" ? (forma === "dinheiro" ? "dinheiro" : "pix") : null;
   const statusInicial = c.modo === "gratis"
     ? (c.aprovacaoObrigatoria ? "aguardando_aprovacao" : "aprovado")
-    : "aguardando_pagamento";
-  return {
+    : (formaPagamento === "dinheiro" ? "aguardando_liberacao" : "aguardando_pagamento");
+  const pedido = {
     barId: BAR_ID,
     clienteUid: estado.clienteUid,
     nome: $("cliente-nome").value.trim().slice(0,30),
@@ -1657,6 +1873,8 @@ function montarPedido(musica, origem, codigo){
     status: statusInicial,
     codigo: codigo || gerarCodigo()
   };
+  if(formaPagamento) pedido.formaPagamento = formaPagamento;
+  return pedido;
 }
 function renderizarSelecaoPix(){
   const caixa = $("selecao-pix");
@@ -1666,18 +1884,21 @@ function renderizarSelecaoPix(){
   document.body.classList.toggle("com-selecao", mostrar);
   if(!mostrar) return;
   const total = selecaoPix.length * (Number(estado.config.precoCentavos)||0);
-  $("selecao-titulo").textContent = selecaoPix.length + " de 3 músicas";
+  $("selecao-titulo").textContent = selecaoPix.length + " de " + maxMusicas() + (maxMusicas() === 1 ? " música" : " músicas");
   $("selecao-total").textContent = "Total " + formatarPreco(total);
   $("selecao-lista").innerHTML = selecaoPix.map(function(m,i){
     return '<li><span class="nome">' + (i+1) + '. ' + esc(m.titulo) + '</span>'
       + '<button type="button" data-acao="remover-selecao" data-id="' + esc(m.videoId) + '">Remover</button></li>';
   }).join("");
-  $("selecao-ajuda").textContent = selecaoPix.length >= MAX_MUSICAS_PIX
-    ? "Seleção cheia: pague a soma num Pix só."
-    : "Pode pagar agora ou escolher mais " + (MAX_MUSICAS_PIX - selecaoPix.length) + " e pagar a soma num Pix só.";
-  const btn = $("btn-pagar-pix");
-  btn.disabled = finalizandoPix;
-  btn.textContent = finalizandoPix ? "Criando pedido…" : "Pagar com Pix";
+  $("selecao-ajuda").textContent = selecaoPix.length >= maxMusicas()
+    ? "Seleção cheia: escolha como pagar a soma."
+    : "Pode pagar agora ou escolher mais " + (maxMusicas() - selecaoPix.length) + " e pagar a soma de uma vez.";
+  const btnPix = $("btn-pagar-pix"), btnDin = $("btn-pagar-dinheiro");
+  btnPix.hidden = !aceitaPix();
+  btnDin.hidden = !aceitaDinheiro();
+  btnPix.disabled = btnDin.disabled = finalizandoPix;
+  btnPix.textContent = finalizandoPix ? "Criando pedido…" : "Pagar com Pix";
+  btnDin.textContent = finalizandoPix ? "Criando pedido…" : "Pagar em dinheiro";
 }
 function adicionarSelecaoPix(musica, origem){
   const problema = validarPedido(musica, "selecao");
@@ -1688,14 +1909,20 @@ function adicionarSelecaoPix(musica, origem){
   });
   renderizarSelecaoPix();
   const total = selecaoPix.length * (Number(estado.config.precoCentavos)||0);
-  toast("Adicionada: " + selecaoPix.length + " de 3 músicas • Total " + formatarPreco(total)
-    + ". Toque em Pagar com Pix ou escolha outra.");
+  toast("Adicionada: " + selecaoPix.length + " de " + maxMusicas() + " músicas • Total " + formatarPreco(total)
+    + ". Escolha como pagar ou escolha outra.");
 }
-async function finalizarSelecaoPix(){
+async function finalizarSelecaoPix(forma){
   if(finalizandoPix || !selecaoPix.length) return;
   if(estado.config.modo !== "pix"){ toast("A cobrança mudou. Confira o modo e tente de novo."); return; }
+  forma = forma === "dinheiro" ? "dinheiro" : "pix";
+  if(forma === "pix" && !aceitaPix()){ toast("Pix desligado pela casa. Pague em dinheiro no caixa."); return; }
+  if(forma === "dinheiro" && !aceitaDinheiro()){ toast("Dinheiro desligado pela casa. Pague com Pix."); return; }
+  if(forma === "pix" && !estado.config.pixChave && !pixAutomaticoLigado()){
+    toast("Pix ainda não configurado pela casa. Pague em dinheiro ou fale com o caixa."); return;
+  }
   const meusAtivos = meusPedidos().filter(p=>STATUS_ATIVOS.indexOf(p.status)>=0);
-  if(meusAtivos.length + selecaoPix.length > MAX_MUSICAS_PIX){
+  if(meusAtivos.length + selecaoPix.length > maxMusicas()){
     toast("Você já tem pedidos na fila. Espere um tocar para pedir mais.");
     return;
   }
@@ -1704,7 +1931,7 @@ async function finalizarSelecaoPix(){
     if(problema){ toast(problema); return; }
   }
   const codigo = gerarCodigo(); // um código só para o grupo inteiro
-  const pedidos = selecaoPix.map(m=>montarPedido(m, m.origem, codigo));
+  const pedidos = selecaoPix.map(m=>montarPedido(m, m.origem, codigo, forma));
   finalizandoPix = true;
   renderizarSelecaoPix();
   try{
@@ -1712,9 +1939,15 @@ async function finalizarSelecaoPix(){
     const qtd = pedidos.length;
     selecaoPix = [];
     renderizarSelecaoPix();
-    toast(qtd > 1
-      ? "Pedido criado com " + qtd + " músicas. Pague o Pix abaixo e mostre o código no caixa."
-      : "Pedido criado. Pague o Pix abaixo e mostre o código no caixa.");
+    toast(forma === "dinheiro"
+      ? "Pedido criado. Pague em dinheiro no caixa e mostre o código do comprovante abaixo."
+      : pixAutomaticoLigado()
+      ? (qtd > 1
+          ? "Pedido criado com " + qtd + " músicas. Pague o Pix abaixo: confirma sozinho e entra na fila."
+          : "Pedido criado. Pague o Pix abaixo: confirma sozinho e entra na fila.")
+      : (qtd > 1
+          ? "Pedido criado com " + qtd + " músicas. Pague o Pix abaixo e mostre o código no caixa."
+          : "Pedido criado. Pague o Pix abaixo e mostre o código no caixa."));
     $("meus-pedidos").scrollIntoView({behavior:"smooth", block:"start"});
   }catch(e){
     toast(erroSimples(e)); // seleção fica guardada para tentar de novo
@@ -1827,14 +2060,159 @@ async function acaoPedidos(ids, patch, mensagem){
   }catch(e){ toast(erroSimples(e)); }
 }
 async function confirmarPagamento(id){
-  const destino = estado.config.aprovacaoObrigatoria ? "aguardando_aprovacao" : "aprovado";
   const grupo = grupoDoPedido(id); // Pix: confirma o grupo inteiro de uma vez
+  // cliente já mostrou o comprovante: liberar = pago + na fila de uma vez
+  const destino = (grupo[0] && grupo[0].status === "aguardando_liberacao")
+    ? "aprovado"
+    : (estado.config.aprovacaoObrigatoria ? "aguardando_aprovacao" : "aprovado");
   const msg = grupo.length > 1
     ? (destino === "aprovado"
         ? "Pix confirmado. As " + grupo.length + " músicas entraram na fila."
         : "Pix confirmado. Agora aprove as " + grupo.length + " músicas.")
     : (destino === "aprovado" ? "Pagamento confirmado. Música na fila." : "Pagamento confirmado. Agora aprove a música.");
   await acaoPedidos(grupo.map(p=>p.id), {status: destino, _pagou: true}, msg);
+}
+/* Cliente declara que pagou: NÃO prova pagamento. Só gera o comprovante
+   (código + QR) para o caixa conferir e liberar. */
+async function jaPaguei(id){
+  const grupo = grupoDoPedido(id).filter(p=>p.clienteUid === estado.clienteUid
+    && p.status === "aguardando_pagamento" && p.modo === "pix");
+  if(!grupo.length){ toast("Esse pedido não está aguardando pagamento."); return; }
+  await acaoPedidos(grupo.map(p=>p.id), {status:"aguardando_liberacao"},
+    "Pronto. Mostre o código e o QR no caixa para liberar suas músicas.");
+}
+/* Dono libera pelo código/QR: confere o Pix e o grupo entra na fila. */
+let liberarBusca = null; // {codigo, clienteUid} da última busca
+function mensagemLiberacao(texto, tipo){
+  const msg = $("liberar-msg");
+  msg.textContent = texto || "";
+  msg.className = "liberar-msg" + (tipo ? " " + tipo : "");
+}
+function cardLiberacao(grupo, comBotaoLiberar){
+  const p = grupo[0];
+  const total = totalPedidos(grupo);
+  const quem = [p.nome, p.mesa ? "mesa " + p.mesa : ""].filter(Boolean).join(" • ");
+  return '<div class="item item-dono item-dono-grupo"><div class="info">'
+    + '<div class="titulo">Código ' + esc(p.codigo) + ' • ' + rotuloForma(p) + ' • ' + grupo.length
+    + (grupo.length === 1 ? ' música' : ' músicas') + ' • Total ' + esc(formatarPreco(total)) + '</div>'
+    + '<ol class="lista-grupo">' + grupo.map(function(g,i){
+        return '<li>' + (i+1) + '. ' + esc(g.titulo) + avisoDuplicada(g) + '</li>';
+      }).join("") + '</ol>'
+    + '<div class="detalhe">' + esc(quem || "Sem nome")
+    + (formaDoPedido(p) === "dinheiro"
+        ? ' • confira o dinheiro recebido no caixa'
+        : (p.status === "aguardando_liberacao"
+            ? ' • cliente avisou que pagou — confira o Pix recebido'
+            : ' • ainda não avisou pagamento — confira o Pix recebido'))
+    + '</div></div>'
+    + '<div class="acoes"><button type="button" class="btn verde" data-acao="'
+    + (comBotaoLiberar ? 'liberar-grupo' : 'escolher-grupo') + '" data-id="' + esc(p.id) + '">'
+    + (comBotaoLiberar
+        ? (formaDoPedido(p) === "dinheiro" ? 'Recebi o dinheiro — liberar músicas' : 'Conferi o Pix — liberar músicas')
+        : 'É este cliente — conferir')
+    + '</button></div></div>';
+}
+function mostrarBuscaLiberacao(){
+  const caixa = $("liberar-resultado");
+  if(!liberarBusca){ caixa.innerHTML = ""; return; }
+  const grupos = buscarGruposPorCodigo(liberarBusca.codigo, liberarBusca.clienteUid);
+  if(!grupos.length){
+    caixa.innerHTML = "";
+    const existe = estado.pedidos.some(p=>p.codigo === liberarBusca.codigo);
+    mensagemLiberacao(existe
+      ? "Esse código já foi liberado, recusado ou cancelado. Nada para liberar."
+      : "Código não encontrado. Confira os 6 dígitos com o cliente.", "erro");
+    return;
+  }
+  if(grupos.length > 1){
+    mensagemLiberacao("Tem mais de um cliente com esse código. Escolha pelo nome/mesa/total:", "erro");
+    caixa.innerHTML = grupos.map(g=>cardLiberacao(g, false)).join("");
+    return;
+  }
+  mensagemLiberacao("");
+  caixa.innerHTML = cardLiberacao(grupos[0], true);
+}
+function atualizarResultadoLiberacao(){
+  if(liberarBusca && $("liberar-resultado")) mostrarBuscaLiberacao();
+}
+function buscarCodigoLiberacao(codigo, clienteUid){
+  const cod = String(codigo || "").trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(cod)){
+    liberarBusca = null;
+    $("liberar-resultado").innerHTML = "";
+    mensagemLiberacao("Digite o código de 6 dígitos do comprovante do cliente.", "erro");
+    return;
+  }
+  liberarBusca = {codigo: cod, clienteUid: clienteUid || ""};
+  mostrarBuscaLiberacao();
+}
+async function liberarGrupo(id){
+  const grupo = grupoDoPedido(id).filter(p=>ehGrupoPix(p));
+  if(!grupo.length){
+    mensagemLiberacao("Esse grupo já foi liberado ou não está mais aguardando. Nada mudou.", "erro");
+    liberarBusca = null; $("liberar-resultado").innerHTML = "";
+    return;
+  }
+  try{
+    await loja.atualizarPedidos(grupo.map(p=>p.id), {status:"aprovado", _pagou:true});
+    liberarBusca = null;
+    $("liberar-codigo").value = "";
+    $("liberar-resultado").innerHTML = "";
+    mensagemLiberacao("Liberado! " + (grupo.length === 1
+      ? "A música entrou na fila."
+      : "As " + grupo.length + " músicas entraram na fila."), "ok");
+    toast("Músicas liberadas e na fila.");
+  }catch(e){ mensagemLiberacao(erroSimples(e), "erro"); }
+}
+/* Leitura do QR do cliente pela câmera (BarcodeDetector, sem biblioteca).
+   Sem suporte/permissão: mensagem clara e o código digitado resolve. */
+let cameraStream = null, cameraLendo = false;
+function pararCameraQR(){
+  cameraLendo = false;
+  if(cameraStream){ cameraStream.getTracks().forEach(t=>t.stop()); cameraStream = null; }
+  const video = $("camera-qr");
+  video.hidden = true; video.srcObject = null;
+  $("btn-ler-qr").textContent = "Ler QR do cliente";
+}
+async function lerQRComCamera(){
+  if(cameraLendo){ pararCameraQR(); return; }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !("BarcodeDetector" in window)){
+    mensagemLiberacao("Este aparelho/navegador não lê QR pela câmera aqui. Digite o código de 6 dígitos do cliente.", "erro");
+    return;
+  }
+  try{
+    cameraStream = await navigator.mediaDevices.getUserMedia(
+      {video: {facingMode: "environment"}, audio: false});
+  }catch(e){
+    mensagemLiberacao("Câmera não liberada. Permita a câmera ou digite o código de 6 dígitos.", "erro");
+    return;
+  }
+  const video = $("camera-qr");
+  video.srcObject = cameraStream;
+  video.hidden = false;
+  $("btn-ler-qr").textContent = "Parar câmera";
+  try{ await video.play(); }catch(e){}
+  cameraLendo = true;
+  const detector = new BarcodeDetector({formats: ["qr_code"]});
+  const tentar = async function(){
+    if(!cameraLendo) return;
+    try{
+      const achados = await detector.detect(video);
+      if(achados && achados.length){
+        const lido = lerComprovante(achados[0].rawValue);
+        pararCameraQR();
+        if(lido){
+          $("liberar-codigo").value = lido.codigo;
+          buscarCodigoLiberacao(lido.codigo, lido.clienteUid);
+        }else{
+          mensagemLiberacao("Esse QR não é o comprovante do euDj. Peça o código de 6 dígitos.", "erro");
+        }
+        return;
+      }
+    }catch(e){/* quadro sem QR: tenta de novo */}
+    if(cameraLendo) setTimeout(tentar, 250);
+  };
+  tentar();
 }
 async function recusarPedido(id){
   const grupo = grupoDoPedido(id); // só agrupa Pix aguardando; resto é individual
@@ -1854,7 +2232,9 @@ async function salvarConfiguracoes(){
   const modo = $("cfg-modo").value;
   if(modo !== "gratis" && preco <= 0){ toast("Informe o preço por música, ex.: 2,00."); return; }
   const duracaoMin = parseInt($("cfg-duracao").value,10);
-  if(!duracaoMin || duracaoMin < 1 || duracaoMin > 60){ toast("Duração máxima entre 1 e 60 minutos."); return; }
+  if(!duracaoMin || duracaoMin < 1 || duracaoMin > 60){ toast("Tamanho máximo da música entre 1 e 60 minutos."); return; }
+  const maxMus = parseInt($("cfg-max-musicas").value,10);
+  if(!maxMus || maxMus < 1 || maxMus > 10){ toast("Músicas por cliente entre 1 e 10."); return; }
   const termos = $("cfg-termos").value.split("\n").map(t=>t.trim()).filter(Boolean).slice(0,30)
     .map(t=>t.slice(0,40));
   const cfg = {
@@ -1865,13 +2245,19 @@ async function salvarConfiguracoes(){
     aprovacaoObrigatoria: $("cfg-aprovacao").checked,
     pedidosPausados: !!estado.config.pedidosPausados,
     duracaoMaxSeg: duracaoMin*60,
+    maxMusicas: maxMus,
+    aceitaPix: $("cfg-aceita-pix").checked,
+    aceitaDinheiro: $("cfg-aceita-dinheiro").checked,
     termosBloqueados: termos,
     pixChave: $("cfg-pix-chave").value.trim().slice(0,77),
     pixNome: $("cfg-pix-nome").value.trim().slice(0,25),
     pixCidade: $("cfg-pix-cidade").value.trim().slice(0,15),
     youtubeApiKey: $("cfg-youtube-key").value.trim().slice(0,100)
   };
-  if(modo === "pix" && !cfg.pixChave){ toast("Para cobrar por Pix, salve a chave Pix da casa."); return; }
+  if(modo === "pix" && !cfg.aceitaPix && !cfg.aceitaDinheiro){
+    toast("Ligue pelo menos uma forma de pagamento: Pix ou dinheiro."); return;
+  }
+  if(modo === "pix" && cfg.aceitaPix && !cfg.pixChave){ toast("Para aceitar Pix, salve a chave Pix da casa."); return; }
   try{
     await loja.salvarConfig(cfg);
     configFormPreenchido = false;
@@ -2036,10 +2422,26 @@ document.addEventListener("click", async function(ev){
   }else if(acao === "cancelar-pedido"){
     await cancelarPedido(id);
   }else if(acao === "copiar-pix"){
-    const canvas = document.querySelector('canvas[data-pix-qr="' + CSS.escape(id) + '"]');
+    const canvas = document.querySelector('canvas[data-pix-qr="' + CSS.escape(id) + '"], canvas[data-pix-auto="' + CSS.escape(id) + '"]');
     const payload = canvas ? canvas.getAttribute("data-payload") : "";
     try{ await navigator.clipboard.writeText(payload); toast("Pix copia e cola copiado."); }
     catch(e){ toast("Abra Ver código Pix e copie o código."); }
+  }else if(acao === "tentar-pix-auto"){
+    delete pixAutomaticoCache[id];
+    renderizarPedidos();
+  }else if(acao === "ja-paguei"){
+    await jaPaguei(id);
+  }else if(acao === "alternar-comprovante"){
+    const caixa = $("comprovante-" + id);
+    if(caixa){
+      caixa.hidden = !caixa.hidden;
+      btn.textContent = caixa.hidden ? "Ver comprovante de novo" : "Ocultar comprovante";
+    }
+  }else if(acao === "liberar-grupo"){
+    await liberarGrupo(id);
+  }else if(acao === "escolher-grupo"){
+    const alvo = estado.pedidos.find(p=>p.id===id);
+    if(alvo) buscarCodigoLiberacao(alvo.codigo, alvo.clienteUid);
   }else if(acao === "confirmar-pagamento"){
     await confirmarPagamento(id);
   }else if(acao === "aprovar-pedido"){
@@ -2055,7 +2457,8 @@ $("nav-cliente").addEventListener("click", ()=>trocarVisao("cliente"));
 $("nav-telao").addEventListener("click", ()=>trocarVisao("telao"));
 $("nav-dono").addEventListener("click", ()=>trocarVisao("dono"));
 $("btn-buscar").addEventListener("click", buscarYouTube);
-$("btn-pagar-pix").addEventListener("click", finalizarSelecaoPix);
+$("btn-pagar-pix").addEventListener("click", function(){ finalizarSelecaoPix("pix"); });
+$("btn-pagar-dinheiro").addEventListener("click", function(){ finalizarSelecaoPix("dinheiro"); });
 $("busca-texto").addEventListener("keydown", function(ev){ if(ev.key==="Enter") buscarYouTube(); });
 $("btn-usar-link").addEventListener("click", usarLink);
 $("btn-iniciar-telao").addEventListener("click", iniciarTelao);
@@ -2087,6 +2490,13 @@ $("btn-limpar").addEventListener("click", async function(){
   catch(e){ toast(erroSimples(e)); }
 });
 $("btn-salvar-config").addEventListener("click", salvarConfiguracoes);
+$("btn-buscar-codigo").addEventListener("click", function(){
+  buscarCodigoLiberacao($("liberar-codigo").value, "");
+});
+$("liberar-codigo").addEventListener("keydown", function(ev){
+  if(ev.key === "Enter") buscarCodigoLiberacao(this.value, "");
+});
+$("btn-ler-qr").addEventListener("click", lerQRComCamera);
 $("btn-catalogo-add").addEventListener("click", adicionarAoCatalogo);
 $("btn-copiar-link").addEventListener("click", async function(){
   try{ await navigator.clipboard.writeText(linkCliente()); toast("Link do cliente copiado."); }
@@ -2145,7 +2555,8 @@ trocarVisao(visaoDaURL(), false);
 window.__pedesom = {
   parsePrecoCentavos, formatarPreco, extrairVideoId, parseDuracaoISO8601,
   crc16CCITT, pixPayload, qrMatriz, termoBloqueado, validarPedido,
-  agruparParaExibir, grupoDoPedido, totalPedidos,
+  agruparParaExibir, grupoDoPedido, totalPedidos, maxMusicas,
+  conteudoComprovante, lerComprovante, buscarGruposPorCodigo, formaDoPedido,
   getSelecaoPix: function(){ return selecaoPix.slice(); },
   getEstado: function(){ return estado; }
 };
