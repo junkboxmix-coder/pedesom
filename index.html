@@ -109,6 +109,32 @@ button.btn svg{width:22px;height:22px;flex:0 0 auto}
 .item-musica .detalhe{margin-top:4px}
 .item-musica .acoes{grid-area:acoes;flex:none;justify-self:end;align-self:end}
 .item-musica .acoes button{width:auto;min-width:148px;min-height:50px;padding:10px 26px}
+/* ---- Card de pedido v1.4: coluna sempre, sem espremer título/status ---- */
+.item-pedido{flex-direction:column;gap:10px;padding:14px}
+.item-pedido .info{flex:none;width:100%;justify-content:flex-start}
+.item-pedido .titulo,.item-dono .titulo,.fila-telao .item .titulo{
+  font-size:18px;line-height:1.25;overflow-wrap:break-word;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;text-overflow:ellipsis;
+}
+.item-pedido .detalhe,.item-dono .detalhe{margin-top:3px;overflow-wrap:break-word}
+.pagamento-pedido{width:100%;display:flex;flex-direction:column;gap:8px}
+.pagamento-pedido p{margin:0;text-align:center;color:var(--suave)}
+.linha-codigo{display:flex;align-items:center;justify-content:center;gap:8px 10px;flex-wrap:wrap;text-align:center;color:var(--suave)}
+.linha-codigo .codigo{font-size:24px;line-height:1.1}
+.qr-pedido{margin:0}
+.qr-pedido canvas{width:min(200px,72vw);padding:8px}
+.ver-codigo{width:100%}
+.ver-codigo summary{
+  min-height:48px;display:flex;align-items:center;justify-content:center;
+  padding:10px 14px;border:1px solid var(--linha);border-radius:12px;
+  background:var(--bg2);color:var(--ouro2);font-weight:800;cursor:pointer;
+}
+.ver-codigo .copia-cola{margin-top:8px;padding:10px;font-size:12px;max-height:104px;overflow:auto}
+.acoes-pedido{display:flex;gap:10px;width:100%}
+.acoes-pedido button{flex:1 1 0;min-height:52px;font-size:16px;padding:10px 8px}
+.item-dono .info{min-width:0}
+.item-dono .acoes{flex:0 0 148px}
 .estado-vazio{color:var(--suave);text-align:center;padding:18px 8px}
 .status{font-weight:800}
 .status.aguardando_pagamento{color:var(--azul)}
@@ -207,6 +233,9 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
   .item-musica .acoes{flex-direction:row}
   .item-musica .acoes button{flex:none;min-width:132px;min-height:50px}
   .linha-busca{grid-template-columns:1fr 108px}
+  .item-pedido{padding:12px;gap:9px}
+  .acoes-pedido{gap:8px}
+  .acoes-pedido button{font-size:15px}
 }
 @media print{
   body{background:#fff;color:#000}
@@ -434,13 +463,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.3 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.4 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.3 — Peça sua música (jukebox do bar/festa)
+   euDj v1.4 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -458,7 +487,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.3";
+const VERSAO = "1.4";
 
 /* ---------------- utilidades puras ---------------- */
 function esc(s){
@@ -1269,29 +1298,34 @@ function renderizarPedidos(){
     caixa.innerHTML = meus.map(function(p){
       let extra = '<span class="status ' + esc(p.status) + '">' + esc(STATUS_TEXTO[p.status]||p.status) + '</span>';
       const pos = posicaoNaFila(p);
-      if(pos) extra += "<br>" + esc(pos);
-      let botoes = "";
-      if(p.status==="aguardando_pagamento" || p.status==="aguardando_aprovacao"){
-        botoes = '<div class="acoes"><button type="button" class="btn sec" data-acao="cancelar-pedido" data-id="' + esc(p.id) + '">Cancelar</button></div>';
-      }
+      if(pos) extra += " • " + esc(pos);
       let pagamento = "";
+      let botaoCopiar = "";
       if(p.status === "aguardando_pagamento" && p.modo === "pix"){
         if(estado.config.pixChave){
-          pagamento = '<div style="width:100%"><p style="text-align:center">Pague o Pix e mostre o código no caixa:</p>'
-            + '<div class="codigo">' + esc(p.codigo) + '</div>'
-            + '<div class="qr-caixa"><canvas width="260" height="260" data-pix-qr="' + esc(p.id) + '"></canvas></div>'
-            + '<div class="copia-cola" id="pix-cola-' + esc(p.id) + '"></div>'
-            + '<button type="button" class="btn sec mt" data-acao="copiar-pix" data-id="' + esc(p.id) + '">Copiar Pix copia e cola</button></div>';
+          pagamento = '<div class="pagamento-pedido">'
+            + '<div class="linha-codigo"><span>Pague o Pix e mostre o código no caixa:</span>'
+            + '<span class="codigo">' + esc(p.codigo) + '</span></div>'
+            + '<div class="qr-caixa qr-pedido"><canvas width="260" height="260" data-pix-qr="' + esc(p.id) + '"></canvas></div>'
+            + '<details class="ver-codigo"><summary>Ver código Pix</summary>'
+            + '<div class="copia-cola" id="pix-cola-' + esc(p.id) + '"></div></details></div>';
+          botaoCopiar = '<button type="button" class="btn" data-acao="copiar-pix" data-id="' + esc(p.id) + '">Copiar Pix</button>';
         }else{
-          pagamento = '<p style="width:100%">Pix ainda não configurado pela casa. Fale com o caixa e mostre o código <b>' + esc(p.codigo) + '</b>.</p>';
+          pagamento = '<div class="pagamento-pedido"><p>Pix ainda não configurado pela casa. Fale com o caixa e mostre o código <b>' + esc(p.codigo) + '</b>.</p></div>';
         }
       }
       if(p.status === "aguardando_pagamento" && p.modo === "ficha"){
-        pagamento = '<div style="width:100%"><p style="text-align:center">Compre a ficha no caixa e mostre este código:</p>'
-          + '<div class="codigo">' + esc(p.codigo) + '</div></div>';
+        pagamento = '<div class="pagamento-pedido"><div class="linha-codigo">'
+          + '<span>Compre a ficha no caixa e mostre este código:</span>'
+          + '<span class="codigo">' + esc(p.codigo) + '</span></div></div>';
       }
-      return '<div class="item"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
-        + '<div class="detalhe">' + extra + '</div></div>' + botoes + pagamento + '</div>';
+      let botoes = "";
+      if(botaoCopiar || p.status==="aguardando_pagamento" || p.status==="aguardando_aprovacao"){
+        botoes = '<div class="acoes-pedido">' + botaoCopiar
+          + '<button type="button" class="btn sec" data-acao="cancelar-pedido" data-id="' + esc(p.id) + '">Cancelar</button></div>';
+      }
+      return '<div class="item item-pedido"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
+        + '<div class="detalhe">' + extra + '</div></div>' + pagamento + botoes + '</div>';
     }).join("");
     // QRs do Pix depois de montar o HTML
     caixa.querySelectorAll("canvas[data-pix-qr]").forEach(function(canvas){
@@ -1323,7 +1357,7 @@ function renderizarListasDono(){
   const pagamentos = ordenarPedidos(estado.pedidos.filter(p=>p.status==="aguardando_pagamento"));
   $("dono-pagamentos").innerHTML = pagamentos.length ? pagamentos.map(function(p){
     const rotulo = p.modo === "pix" ? "Pix recebido" : "Ficha recebida";
-    return '<div class="item"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
+    return '<div class="item item-dono"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
       + '<div class="detalhe">' + detalhePedidoDono(p) + avisoDuplicada(p) + '</div></div>'
       + '<div class="acoes"><button type="button" class="btn verde" data-acao="confirmar-pagamento" data-id="' + esc(p.id) + '">' + rotulo + '</button>'
       + '<button type="button" class="btn perigo" data-acao="recusar-pedido" data-id="' + esc(p.id) + '">Recusar</button></div></div>';
@@ -1331,7 +1365,7 @@ function renderizarListasDono(){
 
   const aprovacoes = ordenarPedidos(estado.pedidos.filter(p=>p.status==="aguardando_aprovacao"));
   $("dono-aprovacoes").innerHTML = aprovacoes.length ? aprovacoes.map(function(p){
-    return '<div class="item"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
+    return '<div class="item item-dono"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
       + '<div class="detalhe">' + detalhePedidoDono(p) + avisoDuplicada(p) + '</div></div>'
       + '<div class="acoes"><button type="button" class="btn verde" data-acao="aprovar-pedido" data-id="' + esc(p.id) + '">Aprovar</button>'
       + '<button type="button" class="btn perigo" data-acao="recusar-pedido" data-id="' + esc(p.id) + '">Recusar</button></div></div>';
@@ -1341,11 +1375,11 @@ function renderizarListasDono(){
   const fila = filaAprovada();
   let htmlFila = "";
   if(tocando){
-    htmlFila += '<div class="item"><div class="info"><div class="titulo">' + esc(tocando.titulo) + '</div>'
+    htmlFila += '<div class="item item-dono"><div class="info"><div class="titulo">' + esc(tocando.titulo) + '</div>'
       + '<div class="detalhe"><span class="status tocando">Tocando agora</span> • ' + detalhePedidoDono(tocando) + '</div></div></div>';
   }
   htmlFila += fila.map(function(p,i){
-    return '<div class="item"><div class="info"><div class="titulo">' + (i+1) + ". " + esc(p.titulo) + '</div>'
+    return '<div class="item item-dono"><div class="info"><div class="titulo">' + (i+1) + ". " + esc(p.titulo) + '</div>'
       + '<div class="detalhe">' + detalhePedidoDono(p) + '</div></div>'
       + '<div class="acoes"><button type="button" class="btn perigo" data-acao="recusar-pedido" data-id="' + esc(p.id) + '">Remover</button></div></div>';
   }).join("");
@@ -1743,7 +1777,7 @@ document.addEventListener("click", async function(ev){
     const canvas = document.querySelector('canvas[data-pix-qr="' + CSS.escape(id) + '"]');
     const payload = canvas ? canvas.getAttribute("data-payload") : "";
     try{ await navigator.clipboard.writeText(payload); toast("Pix copia e cola copiado."); }
-    catch(e){ toast("Toque e segure no código para copiar."); }
+    catch(e){ toast("Abra Ver código Pix e copie o código."); }
   }else if(acao === "confirmar-pagamento"){
     await confirmarPagamento(id);
   }else if(acao === "aprovar-pedido"){

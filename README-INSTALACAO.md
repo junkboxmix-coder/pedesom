@@ -1,4 +1,4 @@
-# euDj v1.3 — Peça sua música (jukebox do bar/festa)
+# euDj v1.4 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o dono aprova no caixa e a música toca no telão (YouTube
