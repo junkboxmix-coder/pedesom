@@ -1,4 +1,4 @@
-# euDj v1.16 — Peça sua música (jukebox do bar/festa)
+# euDj v1.17 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o administrador aprova no caixa e a música toca no telão (YouTube
@@ -20,6 +20,25 @@ fica guardada.
 > sincronizando**. Sem o `firebaseConfig` preenchido, o sistema abre em
 > **modo teste local** (um aparelho só, aviso na tela). Só vira sistema de
 > verdade depois dos passos abaixo, com publicação conferida no link.
+
+## Novidades da v1.17
+
+- **Fila automática sem repetir música (regra de ouro, só site):**
+  música acabou no telão, ela **nunca toca de novo** neste aparelho.
+  Com próxima aprovada, a próxima entra automática em segundos; sem
+  próxima, a atual é marcada como tocada, o player para, o painel
+  mostra **Nada tocando agora — peça pelo QR** (ou a playlist da
+  casa, sem repetir a mesma em sequência) e, quando um novo pedido
+  for aprovado, ele entra sozinho, sem apertar nada.
+- **Causa do replay:** ao encerrar sem próxima, o telão limpava a
+  música atual e relia o pedido ainda marcado "tocando" no listener
+  atrasado, recarregando o mesmo vídeo. Agora o pedido encerrado fica
+  marcado no aparelho (pendente até o banco confirmar, confirmado
+  depois) e nenhum caminho — listener, vigia, render ou retry —
+  volta a tocá-lo. Se o avanço falhar, o player fica parado na tela
+  de aguardando enquanto o retry rápido tenta; sem replay.
+- A próxima também não recomeça do zero: listener e fim do avanço
+  chamando juntos não recarregam a mesma música duas vezes.
 
 ## Novidades da v1.16
 

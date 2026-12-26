@@ -614,13 +614,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.16 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.17 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.16 — Peça sua música (jukebox do bar/festa)
+   euDj v1.17 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -638,7 +638,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.16";
+const VERSAO = "1.17";
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
@@ -1921,14 +1921,18 @@ function renderizarFilaCliente(){
   caixa.innerHTML = html;
 }
 function renderizarTelao(){
-  const tocando = pedidoTocando();
+  let tocando = pedidoTocando();
+  // v1.17: música que já acabou NESTE telão nunca volta ao painel,
+  // mesmo se o listener ainda a mostrar como "tocando" por instantes
+  if(tocando && telaoPedidoEncerrado(tocando.id)) tocando = null;
   const fila = filaAprovada();
   const atual = telaoAtual; // {videoId,titulo,canal,origemPedidoId} ou null
   $("telao-selo").textContent = estado.config.pedidosPausados
     ? "Pedidos pausados — atração no palco"
     : (atual ? (atual.pedidoId ? "Pedido da fila" : "Playlist da casa") : "Aguardando");
   $("telao-tocando").textContent = atual ? atual.titulo : (tocando ? tocando.titulo : "Nada tocando agora");
-  $("telao-detalhe").textContent = atual ? (atual.canal || "") : "";
+  $("telao-detalhe").textContent = atual ? (atual.canal || "")
+    : (tocando ? "" : "Peça sua música pelo QR.");
   const proximas = fila.slice(0,8);
   $("telao-fila").innerHTML = proximas.length ? proximas.map(function(p,i){
     return '<div class="item"><span class="pos">' + (i+1) + '</span>'
@@ -2485,6 +2489,27 @@ let telaoAvisoAvancoVisivel = false;
 let telaoUltimoErroAvanco = ""; // v1.15: código da última recusa, p/ diagnóstico na foto
 let telaoProximaTentativaEm = 0; // v1.15: quando o retry vence (vigia também cobra)
 let telaoAvancandoDesde = 0, trocandoDesde = 0; // v1.15: vigia de flag presa
+/* v1.17 REGRA DE OURO: música que acabou neste telão NUNCA repete.
+   Causa do replay: ao encerrar sem próxima, telaoAtual era limpo e
+   telaoProxima() relia o pedido ainda "tocando" no listener (estado
+   atrasado) e recarregava o mesmo vídeo. Agora o pedido encerrado
+   fica marcado aqui ("pendente" até o banco confirmar, "confirmado"
+   depois) e nenhum caminho (listener, vigia, render, retry) volta
+   a tocá-lo neste aparelho. */
+let telaoEncerrados = {}; // pedidoId -> "pendente" | "confirmado"
+let telaoUltimoVideoCasa = null; // playlist da casa também não repete em sequência
+function telaoPedidoEncerrado(pedidoId){
+  return !!(pedidoId && telaoEncerrados[pedidoId]);
+}
+function telaoMarcarEncerrado(pedidoId, confirmado){
+  if(pedidoId) telaoEncerrados[pedidoId] = confirmado ? "confirmado" : "pendente";
+}
+function telaoPararPlayer(){
+  // vídeo encerrado sai da tela na hora: sem replay enquanto o avanço
+  // tenta de novo; o painel mostra aguardando/próxima
+  try{ if(ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo(); }catch(e){}
+  try{ if(ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); }catch(e){}
+}
 const TELAO_TEXTO_AVANCO = "A próxima música está demorando para entrar. Tentando de novo sozinho…";
 
 function telaoPodeComandar(){
@@ -2579,7 +2604,10 @@ async function iniciarTelao(){
     telaoMostrarAviso("Sem internet para carregar o YouTube no telão.", false);
     return;
   }
-  if(ytPlayer){ telaoProxima(); return; }
+  if(ytPlayer){
+    try{ if(telaoAtual && ytPlayer.playVideo) ytPlayer.playVideo(); }catch(e){}
+    telaoProxima(); return;
+  }
   ytPlayer = new YT.Player("player-youtube", {
     width: "100%", height: "100%",
     playerVars: {autoplay:1, controls:1, rel:0, playsinline:1},
@@ -2595,6 +2623,14 @@ async function iniciarTelao(){
   telaoVigiaTimer = setInterval(telaoVigia, 1000);
 }
 function telaoTocar(videoId, titulo, canal, pedidoId){
+  if(telaoPedidoEncerrado(pedidoId)) return false; // v1.17: nunca repete
+  if(!pedidoId && videoId && videoId === telaoUltimoVideoCasa) return false;
+  // mesma música já carregada (listener + fim do avanço chamando juntos):
+  // não recarregar, senão a próxima recomeça do zero
+  if(telaoAtual && ((pedidoId && telaoAtual.pedidoId === pedidoId)
+      || (!pedidoId && !telaoAtual.pedidoId && telaoAtual.videoId === videoId)))
+    return true;
+  if(pedidoId) telaoUltimoVideoCasa = null;
   if(telaoTravadoObsoletoPara(pedidoId || null)) telaoLimparTravadoEAviso();
   const pedido = pedidoId ? estado.pedidos.find(p=>p.id===pedidoId) : null;
   const daCasa = !pedidoId ? estado.catalogo.find(c=>c.videoId===videoId) : null;
@@ -2605,6 +2641,7 @@ function telaoTocar(videoId, titulo, canal, pedidoId){
   };
   renderizarTelao();
   if(ytPronto && ytPlayer && ytPlayer.loadVideoById) ytPlayer.loadVideoById(videoId);
+  return true;
 }
 /* Vigia: se o evento de fim do player não disparar (TV Samsung), avança
    pelo relógio do player ou pela duração conhecida + margem. */
@@ -2618,6 +2655,9 @@ function telaoVigia(){
   if(telaoTravado && !telaoAvancando && Date.now() >= telaoProximaTentativaEm){
     telaoTentarAvancar();
     return;
+  }
+  if(!telaoAtual && !telaoAvancando && !telaoTravado && filaAprovada().length){
+    telaoProxima(); return; // v1.17: aprovado novo entra sozinho
   }
   if(!telaoAtual || telaoAvancando || telaoTravado) return;
   let atual = 0, total = 0, estadoPlayer = -1;
@@ -2642,8 +2682,23 @@ async function telaoProxima(){
   if(!telaoIniciado || !ytPronto || trocandoDeMusica || telaoTravado) return;
   trocandoDeMusica = true; trocandoDesde = Date.now();
   try{
-    const tocando = pedidoTocando();
+    let tocando = pedidoTocando();
     let encerrarAnteriorId = null;
+    if(tocando && telaoPedidoEncerrado(tocando.id)){
+      if(telaoEncerrados[tocando.id] === "confirmado"){
+        // banco já confirmou o encerramento; o listener é que está
+        // atrasado. Não reencerrar (lote seria recusado) nem retocar:
+        // segue para a próxima aprovada, playlist da casa ou aguardando.
+        tocando = null;
+      }else{
+        // acabou aqui mas o banco ainda não confirmou: encerrar de novo
+        // pelo caminho de retry, sem mostrar o vídeo outra vez
+        telaoTravado = telaoTravado || {pedidoId: tocando.id, status: "tocada", proximaId: null};
+        trocandoDeMusica = false;
+        telaoTentarAvancar();
+        return;
+      }
+    }
     if(tocando){
       // v1.13: música marcada tocando mas com a duração já passada
       // (TV desligou/reiniciou, evento de fim perdido) não prende a
@@ -2661,7 +2716,10 @@ async function telaoProxima(){
         return;
       }
       encerrarAnteriorId = tocando.id;
-      if(telaoAtual && telaoAtual.pedidoId === tocando.id) telaoAtual = null;
+      telaoMarcarEncerrado(tocando.id, false);
+      if(telaoAtual && telaoAtual.pedidoId === tocando.id){
+        telaoAtual = null; telaoPararPlayer();
+      }
     }
     const fila = filaAprovada();
     if(fila.length){
@@ -2673,6 +2731,7 @@ async function telaoProxima(){
         telaoRegistrarFalhaAvanco(e, tocando);
         return;
       }
+      if(encerrarAnteriorId) telaoMarcarEncerrado(encerrarAnteriorId, true);
       telaoLimparTravadoEAviso();
       telaoTocar(proxima.videoId, proxima.titulo, proxima.canal, proxima.id);
       return;
@@ -2680,6 +2739,7 @@ async function telaoProxima(){
     if(encerrarAnteriorId){
       try{
         await telaoComTimeout(loja.avancarFila(encerrarAnteriorId, "tocada", null));
+        telaoMarcarEncerrado(encerrarAnteriorId, true);
         telaoLimparTravadoEAviso();
       }catch(e){
         telaoTravado = {pedidoId: encerrarAnteriorId, status: "tocada"};
@@ -2687,12 +2747,17 @@ async function telaoProxima(){
         return;
       }
     }
-    // fila vazia: playlist da casa
+    // fila vazia: playlist da casa, sem repetir a mesma em sequência;
+    // casa com uma música só não entra em loop: fica aguardando pedido
     if(estado.catalogo.length){
-      const item = estado.catalogo[indicePlaylistCasa % estado.catalogo.length];
-      indicePlaylistCasa++;
-      telaoTocar(item.videoId, item.titulo, item.canal, null);
-      return;
+      for(let i=0;i<estado.catalogo.length;i++){
+        const item = estado.catalogo[indicePlaylistCasa % estado.catalogo.length];
+        indicePlaylistCasa++;
+        if(item.videoId !== telaoUltimoVideoCasa){
+          telaoTocar(item.videoId, item.titulo, item.canal, null);
+          return;
+        }
+      }
     }
     telaoAtual = null;
     telaoLimparTravadoEAviso();
@@ -2706,6 +2771,14 @@ async function telaoTerminou(comErro){
   if(telaoAvancando) return;
   const atual = telaoAtual;
   if(!atual){ telaoProxima(); return; }
+  // v1.17: acabou = encerrado neste aparelho ANTES de qualquer espera.
+  // Player parado e painel limpo: mesmo se o avanço falhar e o retry
+  // demorar, o vídeo encerrado não volta a tocar (sem replay).
+  if(atual.pedidoId) telaoMarcarEncerrado(atual.pedidoId, false);
+  else telaoUltimoVideoCasa = atual.videoId;
+  telaoAtual = null;
+  telaoPararPlayer();
+  renderizarTelao();
   telaoAvancando = true; telaoAvancandoDesde = Date.now();
   let proxima = null;
   try{
@@ -2726,10 +2799,10 @@ async function telaoTerminou(comErro){
         telaoRegistrarFalhaAvanco(e, pedidoAtual);
         return;
       }
+      telaoMarcarEncerrado(atual.pedidoId, true);
       telaoLimparTravadoEAviso();
       if(comErro) toast("Um vídeo não pôde tocar no telão e foi pulado.");
     }
-    telaoAtual = null;
   }finally{
     telaoAvancando = false;
   }
@@ -2787,6 +2860,7 @@ async function telaoTentarAvancar(){
     return;
   }
   telaoAvancando = false;
+  if(encerrarId) telaoMarcarEncerrado(encerrarId, true);
   if(telaoAtual && telaoAtual.pedidoId === travado.pedidoId) telaoAtual = null;
   telaoLimparTravadoEAviso();
   if(proxima) telaoTocar(proxima.videoId, proxima.titulo, proxima.canal, proxima.id);
@@ -2795,8 +2869,12 @@ async function telaoTentarAvancar(){
 function telaoAoMudarFila(){
   renderizarGateTelao();
   if(!telaoIniciado || !ytPronto) { renderizarTelao(); return; }
-  const tocando = pedidoTocando();
+  let tocando = pedidoTocando();
   const fila = filaAprovada();
+  // v1.17: listener atrasado mostrando a música que já acabou aqui
+  // não ressuscita o vídeo; confirmado = segue o fluxo sem ela
+  if(tocando && telaoPedidoEncerrado(tocando.id)
+      && telaoEncerrados[tocando.id] === "confirmado") tocando = null;
   // v1.14: música nova tocando, anterior encerrada por outro caminho ou
   // fila vazia tornam o travado/aviso antigos obsoletos — limpar na hora.
   if(telaoTravado){
@@ -2846,7 +2924,9 @@ async function pularMusica(){
   const tocando = pedidoTocando();
   if(tocando){
     await acaoPedido(tocando.id, {status:"tocada"}, "Música pulada.");
+    telaoMarcarEncerrado(tocando.id, true);
     if(telaoAtual && telaoAtual.pedidoId === tocando.id){
+      telaoPararPlayer();
       telaoAtual = null;
       telaoProxima();
     }
@@ -3044,7 +3124,8 @@ window.__pedesom = {
   getTelaoTravado: function(){ return telaoTravado; },
   getTelaoUltimoErroAvanco: function(){ return telaoUltimoErroAvanco; },
   getTelaoProximaTentativaEm: function(){ return telaoProximaTentativaEm; },
-  getTelaoAvancando: function(){ return telaoAvancando; }
+  getTelaoAvancando: function(){ return telaoAvancando; },
+  getTelaoEncerrados: function(){ return Object.assign({}, telaoEncerrados); }
 };
 </script>
 </body>
