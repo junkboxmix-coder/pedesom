@@ -1,4 +1,4 @@
-# euDj v1.14 — Peça sua música (jukebox do bar/festa)
+# euDj v1.15 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o administrador aprova no caixa e a música toca no telão (YouTube
@@ -20,6 +20,33 @@ fica guardada.
 > sincronizando**. Sem o `firebaseConfig` preenchido, o sistema abre em
 > **modo teste local** (um aparelho só, aviso na tela). Só vira sistema de
 > verdade depois dos passos abaixo, com publicação conferida no link.
+
+## Novidades da v1.15
+
+- **Troca de música em segundos (correção do atraso, só site — regras
+  v1.13 já aceitam, sem publicar regras novas):** na TV real a fila
+  andava, mas a troca demorava até ~90s depois do vídeo acabar, com
+  aviso na tela. Causas no caminho antigo: encerrar e promover eram
+  **duas escritas em sequência** (a segunda uma transação com leituras,
+  sujeita a abortar/repetir com contenção), o retry era fixo de 6s
+  dependente de um único timer (TV estrangula timer), e a vigia podia
+  disparar cedo quando a duração registrada era menor que a real
+  (ex.: 48s num clipe longo), prendendo a fila no estado travado.
+- **Correção:** encerrar + promover a próxima + trava num **lote só**
+  (uma ida ao banco, sem leitura/transação), tocando a próxima direto;
+  retry curto com backoff (0,7s → 1,5s → 3s → 5s), mirando o instante
+  em que a guarda de tempo libera quando a recusa é dela; vigia de 1s
+  e o listener cobram retry vencido mesmo se o timer atrasar; escrita
+  pendurada tem timeout de 6s e flag presa é solta em 12s.
+- **Vigia não corta vídeo tocando:** se o player diz que está tocando e
+  longe do fim, o relógio não avança — duração registrada menor que a
+  real não prende mais a fila. Se a registrada é maior, quem manda é o
+  fim do player. A guarda de tempo das regras continua: ninguém pula
+  a música dos outros antes da hora (compromisso: se o vídeo real for
+  bem mais curto que o registrado, a troca espera a guarda liberar —
+  o retry já mira esse instante).
+- **Diagnóstico na foto:** o aviso mostra em texto pequeno o código da
+  última recusa (ex.: `(permission-denied)`, `(tempo-esgotado)`).
 
 ## Novidades da v1.14
 
