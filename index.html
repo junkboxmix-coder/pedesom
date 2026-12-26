@@ -270,6 +270,24 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
   text-align:center;padding:20px 20px 20px clamp(260px,25vw,340px);
 }
 .iniciar-telao button{max-width:420px;min-height:72px;font-size:24px}
+.iniciar-telao button:disabled{opacity:.45;cursor:not-allowed}
+/* v1.12: login do administrador no próprio telão + aviso visível de fila travada */
+.telao-login{display:flex;flex-direction:column;gap:10px;width:min(420px,92vw);text-align:left}
+.telao-login label{font-weight:800}
+.telao-login input{min-height:56px;font-size:18px}
+.telao-login .btn{min-height:64px;font-size:20px;max-width:none}
+.telao-aviso{
+  position:absolute;top:70px;left:50%;transform:translateX(-50%);z-index:9;
+  display:flex;align-items:center;gap:12px;max-width:min(92vw,720px);
+  background:#3a1414;color:#fff;border:2px solid var(--vermelho);border-radius:14px;
+  padding:14px 18px;font-size:18px;font-weight:800;text-align:center;
+  box-shadow:0 12px 34px rgba(0,0,0,.55);
+}
+.telao-aviso[hidden]{display:none}
+.telao-aviso button{
+  min-height:48px;padding:8px 16px;border-radius:999px;cursor:pointer;flex:0 0 auto;
+  border:1px solid #fff;background:#fff;color:#3a1414;font-size:16px;font-weight:900;
+}
 @media(max-width:700px){
   :root{--largura-painel-telao:min(68vw,260px)}
   .telao-painel{padding:10px 10px 358px}
@@ -445,9 +463,22 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
         <button type="button" id="btn-tela-cheia">Tela cheia</button>
         <button type="button" id="btn-sair-telao">Sair</button>
       </div>
+      <div class="telao-aviso" id="telao-aviso" hidden>
+        <span id="telao-aviso-texto"></span>
+        <button type="button" id="btn-telao-tentar" hidden>Tentar avançar de novo</button>
+      </div>
       <div class="iniciar-telao" id="iniciar-telao-caixa">
         <div class="tocando-agora">Telão euDj</div>
-        <p style="color:var(--suave);margin:0">Toque para começar. O navegador só libera o som depois desse toque.</p>
+        <p style="color:var(--suave);margin:0" id="iniciar-telao-texto">Toque para começar. O navegador só libera o som depois desse toque.</p>
+        <div class="telao-login" id="telao-login-caixa" hidden>
+          <p style="margin:0;font-weight:800">Opcional: entrar como administrador neste aparelho (para pular antes da hora).</p>
+          <label for="telao-email">E-mail do administrador</label>
+          <input type="email" id="telao-email" autocomplete="username" placeholder="seu@email.com">
+          <label for="telao-senha">Senha</label>
+          <input type="password" id="telao-senha" autocomplete="current-password" placeholder="Sua senha">
+          <button type="button" class="btn" id="btn-telao-entrar">Entrar como administrador</button>
+          <p id="telao-login-erro" style="color:var(--vermelho);font-weight:700;margin:0"></p>
+        </div>
         <button type="button" class="btn" id="btn-iniciar-telao">Iniciar telão</button>
       </div>
     </div>
@@ -578,13 +609,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.11 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.12 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.11 — Peça sua música (jukebox do bar/festa)
+   euDj v1.12 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -602,7 +633,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.11";
+const VERSAO = "1.12";
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
@@ -1030,6 +1061,7 @@ let estado = {
   clienteUid: "",
   usuario: null,      // {uid,email,anonimo}
   ehAdmin: false,
+  authConferido: false, // v1.12: só libera o telão depois de saber se há admin neste aparelho
   bootstrapInstalado: null // null = ainda não sabe (firebase)
 };
 let loja = null; // implementação local ou firebase
@@ -1090,8 +1122,10 @@ function criarLojaLocal(){
     estado.pedidos = dados.pedidos.slice();
     estado.clienteUid = dados.clienteUid;
     estado.ehAdmin = true; // modo teste: dono liberado só neste aparelho
+    estado.authConferido = true;
     estado.pronto = true;
     renderizarTudo();
+    if(typeof telaoAoMudarFila === "function") telaoAoMudarFila();
   };
   return {
     iniciar: function(){ salvar(); publicar(); },
@@ -1120,6 +1154,13 @@ function criarLojaLocal(){
       if(limpo._pagou){ limpo.pagoEmMs = Date.now(); delete limpo._pagou; }
       if(limpo.status === "aprovado") limpo.aprovadoEmMs = Date.now();
       Object.assign(p, limpo, {atualizadoEmMs: Date.now()});
+      salvar(); publicar();
+    },
+    promoverProxima: async function(id){
+      const p = dados.pedidos.find(x=>x.id===id);
+      if(!p || p.status !== "aprovado") throw new Error("fila ocupada");
+      if(dados.pedidos.some(x=>x.status==="tocando")) throw new Error("fila ocupada");
+      p.status = "tocando"; p.atualizadoEmMs = Date.now();
       salvar(); publicar();
     },
     atualizarPedidos: async function(ids, patch){
@@ -1251,6 +1292,7 @@ async function criarLojaFirebase(){
         uidAtual = user ? user.uid : "";
         estado.clienteUid = uidAtual;
         estado.ehAdmin = user && !user.isAnonymous ? await conferirAdmin(user.uid) : false;
+        estado.authConferido = true;
         ligarListeners();
         renderizarTudo();
       });
@@ -1349,6 +1391,25 @@ async function criarLojaFirebase(){
       if(patch._pagou){ dados.pagoEm = F.serverTimestamp(); delete dados._pagou; }
       delete dados.criadoEmMs; delete dados.atualizadoEmMs;
       await F.updateDoc(F.doc(db,"pedidos",id), dados);
+    },
+    promoverProxima: async function(id){
+      // v1.12 fila automática: transação na trava fila/atual — só promove
+      // se a anterior já encerrou (tocada/erro); duas TVs não promovem juntas.
+      await F.runTransaction(db, async function(tx){
+        const travaRef = F.doc(db,"fila","atual");
+        const pedidoRef = F.doc(db,"pedidos",id);
+        const trava = await tx.get(travaRef);
+        const pedido = await tx.get(pedidoRef);
+        if(!pedido.exists() || pedido.data().status !== "aprovado")
+          throw new Error("fila ocupada");
+        if(trava.exists() && trava.data().pedidoId && trava.data().pedidoId !== id){
+          const anterior = await tx.get(F.doc(db,"pedidos",trava.data().pedidoId));
+          if(anterior.exists() && ["tocada","erro"].indexOf(anterior.data().status) < 0)
+            throw new Error("fila ocupada");
+        }
+        tx.update(pedidoRef, {status:"tocando", atualizadoEm:F.serverTimestamp()});
+        tx.set(travaRef, {barId:BAR_ID, pedidoId:id, atualizadoEm:F.serverTimestamp()});
+      });
     },
     atualizarPedidos: async function(ids, patch){
       const lote = F.writeBatch(db);
@@ -1537,6 +1598,7 @@ function renderizarTudo(){
   renderizarSelecaoPix();
   renderizarPedidos();
   renderizarDono();
+  renderizarGateTelao();
   desenharQRs();
 }
 function itemMusicaHTML(m, rotuloBotao, acao, extra){
@@ -2383,15 +2445,52 @@ function carregarYouTubeAPI(){
     document.head.appendChild(s);
   });
 }
+/* v1.12: o telão só comanda a fila com administrador logado NESTE aparelho.
+   Sem admin, as regras recusam tocando/tocada e a fila travava em silêncio
+   (a mesma música repetia). Agora: login na própria tela do telão, vigia
+   de fim de música e aviso visível se o banco recusar o avanço. */
+let telaoVigiaTimer = null;
+let telaoAvancando = false;
+let telaoTravado = null; // {pedidoId, status} avanço recusado aguardando nova tentativa
+
+function telaoPodeComandar(){
+  return estado.modoLocal || estado.ehAdmin;
+}
+function telaoMostrarAviso(texto, comBotao){
+  $("telao-aviso-texto").textContent = texto;
+  $("btn-telao-tentar").hidden = !comBotao;
+  $("telao-aviso").hidden = false;
+}
+function telaoEsconderAviso(){
+  $("telao-aviso").hidden = true;
+  $("telao-aviso-texto").textContent = "";
+}
+function renderizarGateTelao(){
+  const caixa = $("iniciar-telao-caixa");
+  if(!caixa) return;
+  const pode = telaoPodeComandar();
+  if(telaoIniciado){ caixa.style.display = "none"; return; }
+  caixa.style.display = "flex";
+  // fila automática: iniciar não depende de login; admin é alternativa
+  // para pular antes da hora e comandar sem esperar a duração.
+  $("telao-login-caixa").hidden = pode;
+  $("btn-iniciar-telao").disabled = false;
+  $("iniciar-telao-texto").textContent = pode
+    ? "Administrador confirmado neste aparelho. Toque para começar; o navegador só libera o som depois desse toque."
+    : "A fila anda sozinha neste telão. Toque para começar; o navegador só libera o som depois desse toque. Entrar como administrador é opcional, só para pular música antes da hora.";
+}
 async function iniciarTelao(){
+  telaoEsconderAviso();
   telaoIniciado = true;
   $("iniciar-telao-caixa").style.display = "none";
   await carregarYouTubeAPI();
   if(!window.YT || !window.YT.Player){
-    $("iniciar-telao-caixa").style.display = "flex";
     telaoIniciado = false;
+    renderizarGateTelao();
+    telaoMostrarAviso("Sem internet para carregar o YouTube no telão.", false);
     return;
   }
+  if(ytPlayer){ telaoProxima(); return; }
   ytPlayer = new YT.Player("player-youtube", {
     width: "100%", height: "100%",
     playerVars: {autoplay:1, controls:1, rel:0, playsinline:1},
@@ -2403,14 +2502,36 @@ async function iniciarTelao(){
       onError: function(){ telaoTerminou(true); }
     }
   });
+  if(telaoVigiaTimer) clearInterval(telaoVigiaTimer);
+  telaoVigiaTimer = setInterval(telaoVigia, 2000);
 }
 function telaoTocar(videoId, titulo, canal, pedidoId){
-  telaoAtual = {videoId:videoId, titulo:titulo, canal:canal||"", pedidoId:pedidoId||null};
+  const pedido = pedidoId ? estado.pedidos.find(p=>p.id===pedidoId) : null;
+  const daCasa = !pedidoId ? estado.catalogo.find(c=>c.videoId===videoId) : null;
+  telaoAtual = {
+    videoId:videoId, titulo:titulo, canal:canal||"", pedidoId:pedidoId||null,
+    duracaoSeg: (pedido && pedido.duracaoSeg) || (daCasa && daCasa.duracaoSeg) || 0,
+    inicioMs: Date.now()
+  };
   renderizarTelao();
   if(ytPronto && ytPlayer && ytPlayer.loadVideoById) ytPlayer.loadVideoById(videoId);
 }
+/* Vigia: se o evento de fim do player não disparar (TV Samsung), avança
+   pelo relógio do player ou pela duração conhecida + margem. */
+function telaoVigia(){
+  if(!telaoIniciado || !ytPronto || !telaoAtual || telaoAvancando || telaoTravado) return;
+  let atual = 0, total = 0;
+  try{
+    if(ytPlayer && ytPlayer.getCurrentTime) atual = ytPlayer.getCurrentTime() || 0;
+    if(ytPlayer && ytPlayer.getDuration) total = ytPlayer.getDuration() || 0;
+  }catch(e){}
+  if(total > 0 && atual >= total - 1){ telaoTerminou(false); return; }
+  const esperado = telaoAtual.duracaoSeg || total || estado.config.duracaoMaxSeg || 420;
+  const decorrido = (Date.now() - telaoAtual.inicioMs) / 1000;
+  if(decorrido > esperado + 45) telaoTerminou(false);
+}
 async function telaoProxima(){
-  if(!telaoIniciado || !ytPronto || trocandoDeMusica) return;
+  if(!telaoIniciado || !ytPronto || trocandoDeMusica || telaoTravado) return;
   trocandoDeMusica = true;
   try{
     const tocando = pedidoTocando();
@@ -2422,9 +2543,15 @@ async function telaoProxima(){
     const fila = filaAprovada();
     if(fila.length){
       const proxima = fila[0];
-      if(estado.modoLocal || estado.ehAdmin){
-        await loja.atualizarPedido(proxima.id, {status:"tocando"});
+      try{
+        await loja.promoverProxima(proxima.id);
+      }catch(e){
+        telaoTravado = {pedidoId: proxima.id, status: "tocando"};
+        telaoMostrarAviso("Aguardando a fila liberar para a próxima música…", true);
+        telaoAgendarNovaTentativa();
+        return;
       }
+      telaoEsconderAviso();
       telaoTocar(proxima.videoId, proxima.titulo, proxima.canal, proxima.id);
       return;
     }
@@ -2437,24 +2564,61 @@ async function telaoProxima(){
     }
     telaoAtual = null;
     renderizarTelao();
-  }catch(e){
-    toast("O telão não conseguiu avançar. Confira se ele entrou como administrador.");
   }finally{
     trocandoDeMusica = false;
   }
 }
 async function telaoTerminou(comErro){
+  if(telaoAvancando) return;
   const atual = telaoAtual;
-  telaoAtual = null;
-  if(atual && atual.pedidoId && (estado.modoLocal || estado.ehAdmin)){
-    try{
-      await loja.atualizarPedido(atual.pedidoId, {status: comErro ? "erro" : "tocada"});
-    }catch(e){}
-    if(comErro) toast("Um vídeo não pôde tocar no telão e foi pulado.");
+  if(!atual){ telaoProxima(); return; }
+  telaoAvancando = true;
+  try{
+    if(atual.pedidoId){
+      try{
+        await loja.atualizarPedido(atual.pedidoId, {status: comErro ? "erro" : "tocada"});
+      }catch(e){
+        // guarda de tempo das regras ainda não liberou (ou sem internet):
+        // nada em silêncio, nada de repetir a música — aviso + retry sozinho
+        telaoTravado = {pedidoId: atual.pedidoId, status: comErro ? "erro" : "tocada"};
+        telaoMostrarAviso(comErro
+          ? "Este vídeo não tocou. A fila avança sozinha em instantes…"
+          : "Aguardando liberar a próxima música…", true);
+        telaoAgendarNovaTentativa();
+        return;
+      }
+      telaoEsconderAviso();
+      if(comErro) toast("Um vídeo não pôde tocar no telão e foi pulado.");
+    }
+    telaoAtual = null;
+  }finally{
+    telaoAvancando = false;
   }
   telaoProxima();
 }
+let telaoRetryTimer = null;
+function telaoAgendarNovaTentativa(){
+  if(telaoRetryTimer) clearTimeout(telaoRetryTimer);
+  telaoRetryTimer = setTimeout(telaoTentarAvancar, 6000);
+}
+async function telaoTentarAvancar(){
+  if(!telaoTravado){ telaoEsconderAviso(); telaoProxima(); return; }
+  const travado = telaoTravado;
+  try{
+    if(travado.status === "tocando") await loja.promoverProxima(travado.pedidoId);
+    else await loja.atualizarPedido(travado.pedidoId, {status: travado.status});
+  }catch(e){
+    telaoMostrarAviso("Aguardando a fila liberar para avançar… confira a internet da TV se demorar.", true);
+    telaoAgendarNovaTentativa();
+    return;
+  }
+  telaoTravado = null;
+  if(telaoAtual && telaoAtual.pedidoId === travado.pedidoId) telaoAtual = null;
+  telaoEsconderAviso();
+  telaoProxima();
+}
 function telaoAoMudarFila(){
+  renderizarGateTelao();
   if(!telaoIniciado || !ytPronto) { renderizarTelao(); return; }
   const tocando = pedidoTocando();
   // dono pulou: o pedido que tocava aqui não está mais como tocando
@@ -2548,6 +2712,19 @@ $("btn-pagar-dinheiro").addEventListener("click", function(){ finalizarSelecaoPi
 $("busca-texto").addEventListener("keydown", function(ev){ if(ev.key==="Enter") buscarYouTube(); });
 $("btn-usar-link").addEventListener("click", usarLink);
 $("btn-iniciar-telao").addEventListener("click", iniciarTelao);
+$("btn-telao-tentar").addEventListener("click", telaoTentarAvancar);
+$("btn-telao-entrar").addEventListener("click", async function(){
+  $("telao-login-erro").textContent = "";
+  try{
+    await loja.entrarDono($("telao-email").value.trim(), $("telao-senha").value);
+    $("telao-senha").value = "";
+    telaoEsconderAviso();
+    toast("Administrador confirmado neste aparelho. Agora inicie o telão.");
+  }catch(e){
+    $("telao-senha").value = "";
+    $("telao-login-erro").textContent = e.message && e.message.indexOf("administradora")>=0 ? e.message : erroSimples(e);
+  }
+});
 $("btn-tela-cheia").addEventListener("click", alternarTelaCheia);
 $("btn-sair-telao").addEventListener("click", ()=>trocarVisao("cliente"));
 $("btn-painel-telao").addEventListener("click", function(){
@@ -2644,7 +2821,11 @@ window.__pedesom = {
   agruparParaExibir, grupoDoPedido, totalPedidos, maxMusicas,
   gerarCodigo, conteudoComprovante, lerComprovante, buscarGruposPorCodigo, formaDoPedido,
   getSelecaoPix: function(){ return selecaoPix.slice(); },
-  getEstado: function(){ return estado; }
+  getEstado: function(){ return estado; },
+  getLoja: function(){ return loja; },
+  renderizarTudo, iniciarTelao, telaoTerminou, telaoVigia, telaoProxima,
+  getTelaoAtual: function(){ return telaoAtual; },
+  getTelaoTravado: function(){ return telaoTravado; }
 };
 </script>
 </body>

@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// euDj v1.9 — Jukebox do Bar (um bar/festa: barId "principal")
+// euDj v1.12 — Jukebox do Bar (um bar/festa: barId "principal")
 // Princípio: validação só na tela não é segurança. Preço, modo, status
 // inicial e transições são conferidos aqui, no banco. Cliente nunca
 // marca pago/aprovado; só administrador confirma pagamento e aprova.
@@ -22,6 +22,20 @@ rules_version = '2';
 // criação). Pedidos antigos com código alfanumérico continuam válidos
 // para liberar/cancelar: as regras de update não conferem o formato
 // do código já gravado, só status e dono do pedido.
+// v1.12 FILA AUTOMÁTICA no telão (sem login de administrador na TV):
+// (a) tocando -> tocada/erro por qualquer logado (inclusive anônimo)
+//     SOMENTE depois de atualizadoEm + duração da música + 2s <= agora
+//     (duração desconhecida usa o teto da casa). Antes da hora, recusado:
+//     ninguém pula a música dos outros. Administrador continua podendo
+//     pular na hora (transicaoAdmin).
+// (b) aprovado -> tocando por anônimo somente junto com a trava
+//     fila/atual apontando para esse pedido, e a trava só troca se a
+//     música anterior já encerrou (tocada/erro) — cliente usa transação,
+//     então duas TVs não promovem duas músicas ao mesmo tempo.
+// Risco residual honesto: depois que a duração passa, qualquer logado
+// pode encerrar a música atual (mesmo se a TV pausou) e promover qualquer
+// aprovada (não necessariamente a primeira) quando a trava libera.
+// PUBLICAR ESTAS REGRAS ANTES DO SITE v1.12.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -220,6 +234,19 @@ service cloud.firestore {
         && d.pagoEm == null
         && (d.status == 'aprovado' ? d.aprovadoEm == request.time : d.aprovadoEm == null);
     }
+    function duracaoEfetivaSeg(d) {
+      let cfg = get(/databases/$(database)/documents/config/publico).data;
+      return d.duracaoSeg > 0 ? d.duracaoSeg : cfg.duracaoMaxSeg;
+    }
+    function tempoDaMusicaPassou(d) {
+      return request.time >= d.atualizadoEm
+        + duration.value(duracaoEfetivaSeg(d) + 2, 's');
+    }
+    function travaLiberada(pedidoIdAnterior) {
+      return pedidoIdAnterior == null
+        || !exists(/databases/$(database)/documents/pedidos/$(pedidoIdAnterior))
+        || get(/databases/$(database)/documents/pedidos/$(pedidoIdAnterior)).data.status in ['tocada','erro'];
+    }
     function transicaoAdmin(antes, depois) {
       let cfg = get(/databases/$(database)/documents/config/publico).data;
       return (
@@ -268,6 +295,26 @@ service cloud.firestore {
           && depois.aprovadoEm == antes.aprovadoEm)
       );
     }
+    // trava da fila automática: qual pedido está tocando agora
+    match /fila/atual {
+      allow read: if true;
+      allow create, update: if logado()
+        && request.resource.data.keys().hasOnly(['barId','pedidoId','atualizadoEm'])
+        && request.resource.data.barId == 'principal'
+        && request.resource.data.pedidoId is string
+        && request.resource.data.atualizadoEm == request.time
+        && (
+          ehAdmin()
+          || (
+            // promover junto: pedido estava aprovado e vira tocando
+            // na mesma transação/lote, e a anterior já encerrou
+            get(/databases/$(database)/documents/pedidos/$(request.resource.data.pedidoId)).data.status == 'aprovado'
+            && getAfter(/databases/$(database)/documents/pedidos/$(request.resource.data.pedidoId)).data.status == 'tocando'
+            && (resource == null || travaLiberada(resource.data.pedidoId))
+          )
+        );
+      allow delete: if false;
+    }
     match /pedidos/{id} {
       // público vê só a fila (aprovado/tocando); cliente vê os próprios;
       // dono vê tudo. Nome/mesa de pedido pendente não vaza para outros.
@@ -295,6 +342,20 @@ service cloud.firestore {
                 || resource.data.formaPagamento == 'pix')
             && resource.data.status == 'aguardando_pagamento'
             && request.resource.data.status == 'aguardando_liberacao'
+            && request.resource.data.pagoEm == resource.data.pagoEm
+            && request.resource.data.aprovadoEm == resource.data.aprovadoEm)
+          // fila automática: encerrar só depois que a duração passou
+          || (logado()
+            && resource.data.status == 'tocando'
+            && request.resource.data.status in ['tocada','erro']
+            && tempoDaMusicaPassou(resource.data)
+            && request.resource.data.pagoEm == resource.data.pagoEm
+            && request.resource.data.aprovadoEm == resource.data.aprovadoEm)
+          // fila automática: promover só com a trava apontando para cá
+          || (logado()
+            && resource.data.status == 'aprovado'
+            && request.resource.data.status == 'tocando'
+            && getAfter(/databases/$(database)/documents/fila/atual).data.pedidoId == id
             && request.resource.data.pagoEm == resource.data.pagoEm
             && request.resource.data.aprovadoEm == resource.data.aprovadoEm)
           || (ehAdmin() && transicaoAdmin(resource.data, request.resource.data))

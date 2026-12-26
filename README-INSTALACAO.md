@@ -1,4 +1,4 @@
-# euDj v1.11 — Peça sua música (jukebox do bar/festa)
+# euDj v1.12 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o administrador aprova no caixa e a música toca no telão (YouTube
@@ -20,6 +20,35 @@ fica guardada.
 > sincronizando**. Sem o `firebaseConfig` preenchido, o sistema abre em
 > **modo teste local** (um aparelho só, aviso na tela). Só vira sistema de
 > verdade depois dos passos abaixo, com publicação conferida no link.
+
+## Novidades da v1.12
+
+- **Fila automática no telão (correção do telão preso numa música):**
+  a fila anda SOZINHA, sem login de administrador na TV e sem ninguém
+  apertar pular. Causa do bug: sem administrador logado no aparelho da
+  TV, as regras recusavam marcar "tocada" e promover a próxima, e a
+  mesma música repetia em silêncio.
+- **Guarda de tempo nas regras:** qualquer aparelho logado (inclusive
+  anônimo) só encerra a música atual **depois** que a duração dela já
+  passou (+2s de margem; duração desconhecida usa o teto da casa).
+  Antes da hora é recusado: cliente não pula a música dos outros.
+  Administrador continua podendo pular na hora.
+- **Trava da fila (`fila/atual`):** promover a próxima aprovada exige
+  a trava apontando para ela e a anterior já encerrada; o telão usa
+  transação, então duas TVs não promovem duas músicas ao mesmo tempo.
+- **Vigia de fim de música:** além do evento de fim do player, o telão
+  confere o relógio do vídeo a cada 2s e avança mesmo se o evento não
+  disparar (TV Samsung); erro de vídeo pula. Se o banco recusar, aparece
+  aviso na tela e ele tenta de novo sozinho a cada 6s — nada trava calado.
+- **Login no telão vira opcional:** formulário na própria tela só para
+  quem quiser pular antes da hora; iniciar o telão não depende dele.
+- **PUBLICAR AS REGRAS DO FIRESTORE ANTES DO SITE v1.12** (sem elas, a
+  fila automática é recusada pelo banco).
+- Risco residual honesto: depois que a duração passa, qualquer logado
+  pode encerrar a música atual (mesmo se a TV pausou) e promover
+  qualquer aprovada quando a trava libera (não necessariamente a
+  primeira da fila). Vídeo com erro sem administrador só sai quando a
+  guarda de tempo libera; com administrador logado na TV, sai na hora.
 
 ## Novidades da v1.11
 
