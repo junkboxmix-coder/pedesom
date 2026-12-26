@@ -1,4 +1,4 @@
-# euDj v1.13 — Peça sua música (jukebox do bar/festa)
+# euDj v1.14 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o administrador aprova no caixa e a música toca no telão (YouTube
@@ -20,6 +20,21 @@ fica guardada.
 > sincronizando**. Sem o `firebaseConfig` preenchido, o sistema abre em
 > **modo teste local** (um aparelho só, aviso na tela). Só vira sistema de
 > verdade depois dos passos abaixo, com publicação conferida no link.
+
+## Novidades da v1.14
+
+- **Aviso de avanço não fica preso na tela (correção, só site — sem
+  regras novas):** na TV real a fila andou sozinha (Vira-Vira → 1406 →
+  Love By Grace), mas o aviso vermelho "Aguardando a fila liberar para
+  avançar…" continuou durante a música tocando normalmente. Agora o
+  aviso é limpo imediatamente quando o avanço/promoção dá certo, quando
+  uma música nova entra tocando (inclusive se a fila andou por outro
+  aparelho/administrador) e quando a fila esvazia normalmente.
+- **Sem piscar em toda troca:** falha isolada de avanço não mostra
+  aviso; ele só aparece após a 2ª tentativa recusada. O retry
+  automático (6s) e o botão **Tentar avançar de novo** continuam.
+- **Texto claro para leigo:** "A próxima música está demorando para
+  entrar. Tentando de novo sozinho…" — sem culpar a internet sem prova.
 
 ## Novidades da v1.13
 

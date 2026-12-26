@@ -609,13 +609,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.13 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.14 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.13 — Peça sua música (jukebox do bar/festa)
+   euDj v1.14 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -633,7 +633,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.13";
+const VERSAO = "1.14";
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
@@ -2463,6 +2463,10 @@ function carregarYouTubeAPI(){
 let telaoVigiaTimer = null;
 let telaoAvancando = false;
 let telaoTravado = null; // {pedidoId, status} avanço recusado aguardando nova tentativa
+let telaoRetryTimer = null;
+let telaoFalhasAvanco = 0; // v1.14: aviso só após falha sustentada (2+ tentativas)
+let telaoAvisoAvancoVisivel = false;
+const TELAO_TEXTO_AVANCO = "A próxima música está demorando para entrar. Tentando de novo sozinho…";
 
 function telaoPodeComandar(){
   return estado.modoLocal || estado.ehAdmin;
@@ -2473,8 +2477,34 @@ function telaoMostrarAviso(texto, comBotao){
   $("telao-aviso").hidden = false;
 }
 function telaoEsconderAviso(){
+  telaoFalhasAvanco = 0;
+  telaoAvisoAvancoVisivel = false;
+  if(telaoRetryTimer){ clearTimeout(telaoRetryTimer); telaoRetryTimer = null; }
   $("telao-aviso").hidden = true;
   $("telao-aviso-texto").textContent = "";
+}
+/* v1.14: avanço deu certo, música nova tocando ou fila esvaziou —
+   o aviso de uma tentativa antiga não pode ficar preso na tela. */
+function telaoLimparTravadoEAviso(){
+  telaoTravado = null;
+  telaoEsconderAviso();
+}
+/* Falha isolada não pisca aviso em toda troca: ele só aparece depois
+   da 2ª tentativa recusada. O retry automático continua desde a 1ª. */
+function telaoRegistrarFalhaAvanco(){
+  telaoFalhasAvanco++;
+  if(telaoFalhasAvanco >= 2){
+    telaoAvisoAvancoVisivel = true;
+    telaoMostrarAviso(TELAO_TEXTO_AVANCO, true);
+  }
+  telaoAgendarNovaTentativa();
+}
+/* O travado ficou obsoleto para esta música? (promoção dele deu certo,
+   ou outra música já está tocando no lugar da que ele tentava encerrar) */
+function telaoTravadoObsoletoPara(pedidoId){
+  if(!telaoTravado) return true;
+  if(telaoTravado.status === "tocando") return telaoTravado.pedidoId === pedidoId;
+  return telaoTravado.pedidoId !== pedidoId;
 }
 function renderizarGateTelao(){
   const caixa = $("iniciar-telao-caixa");
@@ -2517,6 +2547,7 @@ async function iniciarTelao(){
   telaoVigiaTimer = setInterval(telaoVigia, 2000);
 }
 function telaoTocar(videoId, titulo, canal, pedidoId){
+  if(telaoTravadoObsoletoPara(pedidoId || null)) telaoLimparTravadoEAviso();
   const pedido = pedidoId ? estado.pedidos.find(p=>p.id===pedidoId) : null;
   const daCasa = !pedidoId ? estado.catalogo.find(c=>c.videoId===videoId) : null;
   telaoAtual = {
@@ -2558,6 +2589,7 @@ async function telaoProxima(){
         && (!telaoAtual || telaoAtual.pedidoId !== tocando.id
             || (Date.now() - telaoAtual.inicioMs) / 1000 > duracao + 45);
       if(!expirado){
+        if(telaoTravadoObsoletoPara(tocando.id)) telaoLimparTravadoEAviso();
         if(!telaoAtual || telaoAtual.pedidoId !== tocando.id)
           telaoTocar(tocando.videoId, tocando.titulo, tocando.canal, tocando.id);
         return;
@@ -2572,17 +2604,22 @@ async function telaoProxima(){
         await loja.promoverProxima(proxima.id, encerrarAnteriorId);
       }catch(e){
         telaoTravado = {pedidoId: proxima.id, status: "tocando", encerrarAnteriorId: encerrarAnteriorId};
-        telaoMostrarAviso("Aguardando a fila liberar para a próxima música…", true);
-        telaoAgendarNovaTentativa();
+        telaoRegistrarFalhaAvanco();
         return;
       }
-      telaoEsconderAviso();
+      telaoLimparTravadoEAviso();
       telaoTocar(proxima.videoId, proxima.titulo, proxima.canal, proxima.id);
       return;
     }
     if(encerrarAnteriorId){
-      try{ await loja.atualizarPedido(encerrarAnteriorId, {status:"tocada"}); }
-      catch(e){ /* retry pelo aviso abaixo não se aplica: próxima mudança tenta de novo */ }
+      try{
+        await loja.atualizarPedido(encerrarAnteriorId, {status:"tocada"});
+        telaoLimparTravadoEAviso();
+      }catch(e){
+        telaoTravado = {pedidoId: encerrarAnteriorId, status: "tocada"};
+        telaoRegistrarFalhaAvanco();
+        return;
+      }
     }
     // fila vazia: playlist da casa
     if(estado.catalogo.length){
@@ -2592,6 +2629,7 @@ async function telaoProxima(){
       return;
     }
     telaoAtual = null;
+    telaoLimparTravadoEAviso();
     renderizarTelao();
   }finally{
     trocandoDeMusica = false;
@@ -2610,13 +2648,10 @@ async function telaoTerminou(comErro){
         // guarda de tempo das regras ainda não liberou (ou sem internet):
         // nada em silêncio, nada de repetir a música — aviso + retry sozinho
         telaoTravado = {pedidoId: atual.pedidoId, status: comErro ? "erro" : "tocada"};
-        telaoMostrarAviso(comErro
-          ? "Este vídeo não tocou. A fila avança sozinha em instantes…"
-          : "Aguardando liberar a próxima música…", true);
-        telaoAgendarNovaTentativa();
+        telaoRegistrarFalhaAvanco();
         return;
       }
-      telaoEsconderAviso();
+      telaoLimparTravadoEAviso();
       if(comErro) toast("Um vídeo não pôde tocar no telão e foi pulado.");
     }
     telaoAtual = null;
@@ -2625,7 +2660,6 @@ async function telaoTerminou(comErro){
   }
   telaoProxima();
 }
-let telaoRetryTimer = null;
 function telaoAgendarNovaTentativa(){
   if(telaoRetryTimer) clearTimeout(telaoRetryTimer);
   telaoRetryTimer = setTimeout(telaoTentarAvancar, 6000);
@@ -2633,23 +2667,65 @@ function telaoAgendarNovaTentativa(){
 async function telaoTentarAvancar(){
   if(!telaoTravado){ telaoEsconderAviso(); telaoProxima(); return; }
   const travado = telaoTravado;
+  // a fila pode ter andado por outro caminho enquanto o aviso estava na
+  // tela (outro aparelho, administrador, listener): travado obsoleto sai
+  // sem tentar de novo e sem manter o aviso preso.
+  const tocandoAgora = pedidoTocando();
+  const filaAgora = filaAprovada();
+  const alvoAindaNaFila = filaAgora.some(p=>p.id===travado.pedidoId)
+    || (tocandoAgora && tocandoAgora.id === travado.pedidoId);
+  if((travado.status === "tocando" && tocandoAgora && tocandoAgora.id === travado.pedidoId)
+      || (travado.status !== "tocando" && tocandoAgora && tocandoAgora.id !== travado.pedidoId)
+      || (travado.status === "tocando" && !alvoAindaNaFila)
+      || (travado.status !== "tocando" && !tocandoAgora)){
+    telaoLimparTravadoEAviso();
+    if(telaoAtual && telaoAtual.pedidoId === travado.pedidoId
+        && (!tocandoAgora || tocandoAgora.id !== travado.pedidoId)) telaoAtual = null;
+    telaoProxima();
+    return;
+  }
   try{
     if(travado.status === "tocando") await loja.promoverProxima(travado.pedidoId, travado.encerrarAnteriorId || null);
     else await loja.atualizarPedido(travado.pedidoId, {status: travado.status});
   }catch(e){
-    telaoMostrarAviso("Aguardando a fila liberar para avançar… confira a internet da TV se demorar.", true);
-    telaoAgendarNovaTentativa();
+    telaoRegistrarFalhaAvanco();
     return;
   }
-  telaoTravado = null;
   if(telaoAtual && telaoAtual.pedidoId === travado.pedidoId) telaoAtual = null;
-  telaoEsconderAviso();
+  telaoLimparTravadoEAviso();
   telaoProxima();
 }
 function telaoAoMudarFila(){
   renderizarGateTelao();
   if(!telaoIniciado || !ytPronto) { renderizarTelao(); return; }
   const tocando = pedidoTocando();
+  const fila = filaAprovada();
+  // v1.14: música nova tocando, anterior encerrada por outro caminho ou
+  // fila vazia tornam o travado/aviso antigos obsoletos — limpar na hora.
+  if(telaoTravado){
+    const obsoleto =
+      (telaoTravado.status === "tocando" && tocando && tocando.id === telaoTravado.pedidoId)
+      || (telaoTravado.status !== "tocando" && tocando && tocando.id !== telaoTravado.pedidoId)
+      || (telaoTravado.status !== "tocando" && !tocando)
+      || (telaoTravado.status === "tocando" && !tocando
+          && !fila.some(p=>p.id===telaoTravado.pedidoId));
+    if(obsoleto){
+      telaoLimparTravadoEAviso();
+      if(tocando && (!telaoAtual || telaoAtual.pedidoId !== tocando.id)){
+        telaoTocar(tocando.videoId, tocando.titulo, tocando.canal, tocando.id);
+        return;
+      }
+      if(telaoAtual && telaoAtual.pedidoId
+          && (!tocando || tocando.id !== telaoAtual.pedidoId)) telaoAtual = null;
+      if(!telaoAtual){ telaoProxima(); return; }
+      renderizarTelao();
+      return;
+    }
+  }else if(tocando && telaoAtual && telaoAtual.pedidoId === tocando.id){
+    telaoEsconderAviso(); // tocando normalmente: nenhum aviso de avanço
+  }else if(!tocando && !fila.length && (telaoAvisoAvancoVisivel || telaoFalhasAvanco)){
+    telaoEsconderAviso(); // fila esvaziou normalmente
+  }
   // dono pulou: o pedido que tocava aqui não está mais como tocando
   if(telaoAtual && telaoAtual.pedidoId && (!tocando || tocando.id !== telaoAtual.pedidoId)){
     const aindaAtivo = estado.pedidos.find(p=>p.id===telaoAtual.pedidoId && p.status==="tocando");
@@ -2852,7 +2928,8 @@ window.__pedesom = {
   getSelecaoPix: function(){ return selecaoPix.slice(); },
   getEstado: function(){ return estado; },
   getLoja: function(){ return loja; },
-  renderizarTudo, iniciarTelao, telaoTerminou, telaoVigia, telaoProxima,
+  renderizarTudo, iniciarTelao, telaoTerminou, telaoVigia, telaoProxima, telaoTentarAvancar,
+  getTelaoFalhasAvanco: function(){ return telaoFalhasAvanco; },
   getTelaoAtual: function(){ return telaoAtual; },
   getTelaoTravado: function(){ return telaoTravado; }
 };
