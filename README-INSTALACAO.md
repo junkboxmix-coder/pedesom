@@ -1,9 +1,12 @@
-# PedeSom v1 — Jukebox do Bar
+# PedeSom v1.1 — Jukebox do Bar
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o dono aprova no caixa e a música toca no telão (YouTube
-incorporado, sem baixar nada). Três visões só: **Cliente**, **Telão** e
-**Dono**.
+incorporado, sem baixar nada). Três visões só, cada uma com endereço direto: **#cliente**, **#telao** e
+**#dono** (ex.: `.../pedesom/#telao`). O QR do cliente já aponta para
+`#cliente`. No telão, o vídeo ocupa a tela inteira na horizontal, com
+painel sobreposto à esquerda (tocando agora, lista de espera e QR) e
+botões **Tela cheia**, **Ocultar painel** e **Sair**.
 
 Primeiro uso pensado: festa na **VIP Conveniência** — o jukebox toca
 **antes, no intervalo e depois** da atração. Ele **não substitui DJ nem

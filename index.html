@@ -24,7 +24,6 @@ body{
   -webkit-text-size-adjust:100%;
 }
 .wrap{max-width:620px;margin:0 auto;padding:0 14px 90px}
-.wrap.largo{max-width:1100px}
 header.topo{padding:20px 0 6px;text-align:center}
 .logo{font-size:34px;font-weight:900;letter-spacing:.5px;line-height:1.05}
 .logo .ouro{color:var(--ouro)}
@@ -108,21 +107,68 @@ button.btn svg{width:22px;height:22px;flex:0 0 auto}
 .check{display:flex;align-items:center;gap:12px;margin:14px 0;font-weight:700}
 .check input{width:28px;height:28px;accent-color:var(--ouro);flex:0 0 auto}
 details.card summary{font-weight:900;font-size:19px;cursor:pointer;min-height:44px;display:flex;align-items:center}
-.player-caixa{
-  position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:var(--raio);
-  overflow:hidden;border:1px solid var(--linha);
-}
+/* ---- Telão v1.1: vídeo em toda a tela, painel sobreposto à esquerda ---- */
+body.modo-telao{overflow:hidden;background:#000}
+body.modo-telao .wrap{max-width:none;margin:0;padding:0}
+body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{display:none}
+#visao-telao.ativa{display:block}
+.telao-palco{position:fixed;inset:0;width:100vw;height:100dvh;background:#000;overflow:hidden}
+.player-caixa{position:absolute;inset:0;width:100%;height:100%;background:#000;overflow:hidden}
 .player-caixa iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.telao-painel{
+  position:absolute;left:0;top:0;bottom:0;z-index:5;
+  width:clamp(280px,27vw,360px);
+  display:flex;flex-direction:column;gap:12px;
+  padding:20px 18px;overflow-y:auto;overscroll-behavior:contain;
+  background:linear-gradient(90deg,rgba(6,6,9,.92) 0%,rgba(6,6,9,.84) 78%,rgba(6,6,9,.55) 100%);
+  border-right:1px solid rgba(232,185,60,.55);
+  transition:transform .25s ease;
+}
+.telao-painel.recolhido{transform:translateX(-106%)}
+.telao-marca{font-size:26px;font-weight:900;line-height:1.05}
+.telao-marca .ouro{color:var(--ouro)}
+.telao-bar{color:var(--ouro2);font-weight:800;font-size:17px;margin-top:2px}
+.telao-rotulo{color:var(--suave);font-size:13px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;margin:6px 0 0}
+.tocando-agora{font-size:25px;font-weight:900;line-height:1.2;overflow-wrap:anywhere}
+#telao-detalhe{color:var(--suave);margin:0;overflow-wrap:anywhere}
+.fila-telao{display:flex;flex-direction:column;gap:8px}
+.fila-telao .item{background:rgba(34,33,41,.72);padding:10px 12px}
+.fila-telao .item .titulo{font-size:17px}
+.telao-qr{margin-top:auto;text-align:center;padding-top:8px}
+.telao-qr h2{margin:0;font-size:24px}
+.telao-qr p{color:var(--suave);margin:4px 0 0;font-size:15px}
+.telao-qr .qr-caixa{margin:8px 0 4px}
+.telao-qr .qr-caixa canvas{width:min(230px,100%);padding:8px}
+#link-cliente-telao{word-break:break-all;color:var(--suave);font-size:13px;margin:4px 0 0}
+.telao-controles{
+  position:absolute;top:12px;right:12px;z-index:8;display:flex;gap:8px;
+}
+.telao-controles button{
+  min-height:48px;padding:8px 16px;border-radius:999px;cursor:pointer;
+  border:1px solid rgba(232,185,60,.7);background:rgba(10,10,13,.72);
+  color:var(--texto);font-size:16px;font-weight:800;
+}
 .iniciar-telao{
-  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:14px;background:radial-gradient(600px 300px at 50% 40%,#2a2110,#000 75%);text-align:center;padding:20px;
+  position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;background:radial-gradient(700px 360px at 62% 42%,rgba(42,33,16,.88),rgba(0,0,0,.92) 78%);
+  text-align:center;padding:20px 20px 20px clamp(300px,29vw,380px);
 }
 .iniciar-telao button{max-width:420px;min-height:72px;font-size:24px}
-.tocando-agora{font-size:26px;font-weight:900;overflow-wrap:anywhere}
-.fila-telao{display:grid;grid-template-columns:1fr;gap:10px}
-@media(min-width:820px){
-  .fila-telao{grid-template-columns:1fr 1fr 1fr}
-  .telao-grade{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
+@media(max-width:700px){
+  .telao-painel{width:min(74vw,300px);padding:14px}
+  .tocando-agora{font-size:21px}
+  .telao-qr h2{font-size:20px}
+  .telao-qr .qr-caixa canvas{width:min(190px,100%)}
+  .iniciar-telao{padding:16px}
+  .telao-controles{flex-wrap:wrap;justify-content:flex-end;max-width:70vw}
+}
+@media(max-height:500px){
+  .telao-painel{gap:8px;padding:12px 14px}
+  .telao-marca{font-size:20px}
+  .tocando-agora{font-size:19px}
+  .telao-qr .qr-caixa canvas{width:140px}
+  .telao-qr h2{font-size:18px}
+  .telao-qr p,#link-cliente-telao{display:none}
 }
 .toast{
   position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:50;
@@ -217,29 +263,41 @@ details.card summary{font-weight:900;font-size:19px;cursor:pointer;min-height:44
 
   <!-- ============ TELÃO ============ -->
   <section class="visao" id="visao-telao">
-    <div class="telao-grade">
-      <div>
-        <div class="player-caixa" id="player-caixa">
-          <div id="player-youtube"></div>
-          <div class="iniciar-telao" id="iniciar-telao-caixa">
-            <div class="tocando-agora">Telão PedeSom</div>
-            <p style="color:var(--suave);margin:0">Toque para começar. O navegador só libera o som depois desse toque.</p>
-            <button type="button" class="btn" id="btn-iniciar-telao">Iniciar telão</button>
-          </div>
+    <div class="telao-palco" id="telao-palco">
+      <div class="player-caixa" id="player-caixa">
+        <div id="player-youtube"></div>
+      </div>
+      <aside class="telao-painel" id="telao-painel" aria-label="Fila e QR do cliente">
+        <div>
+          <div class="telao-marca">Pede<span class="ouro">Som</span></div>
+          <div class="telao-bar" id="nome-bar-telao">VIP Conveniência</div>
         </div>
-        <div class="card">
+        <div>
           <p style="margin:0"><span class="selo" id="telao-selo">Aguardando</span></p>
+          <p class="telao-rotulo">Tocando agora</p>
           <div class="tocando-agora" id="telao-tocando">Nada tocando agora</div>
           <p id="telao-detalhe"></p>
-          <h3 style="margin-top:16px">Próximas na fila</h3>
+        </div>
+        <div>
+          <p class="telao-rotulo">Lista de espera</p>
           <div class="fila-telao" id="telao-fila"></div>
         </div>
+        <div class="telao-qr">
+          <h2>Peça sua música</h2>
+          <p>Aponte a câmera do celular para o QR.</p>
+          <div class="qr-caixa"><canvas id="qr-cliente-telao" width="260" height="260"></canvas></div>
+          <p id="link-cliente-telao"></p>
+        </div>
+      </aside>
+      <div class="telao-controles">
+        <button type="button" id="btn-painel-telao">Ocultar painel</button>
+        <button type="button" id="btn-tela-cheia">Tela cheia</button>
+        <button type="button" id="btn-sair-telao">Sair</button>
       </div>
-      <div class="card" style="text-align:center">
-        <h2>Peça sua música</h2>
-        <p>Aponte a câmera do celular para o QR.</p>
-        <div class="qr-caixa"><canvas id="qr-cliente-telao" width="260" height="260"></canvas></div>
-        <p id="link-cliente-telao" style="word-break:break-all"></p>
+      <div class="iniciar-telao" id="iniciar-telao-caixa">
+        <div class="tocando-agora">Telão PedeSom</div>
+        <p style="color:var(--suave);margin:0">Toque para começar. O navegador só libera o som depois desse toque.</p>
+        <button type="button" class="btn" id="btn-iniciar-telao">Iniciar telão</button>
       </div>
     </div>
   </section>
@@ -349,13 +407,13 @@ details.card summary{font-weight:900;font-size:19px;cursor:pointer;min-height:44
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">PedeSom v1 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">PedeSom v1.1 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   PedeSom v1 — Jukebox do Bar
+   PedeSom v1.1 — Jukebox do Bar
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    PedeSom (veja README-INSTALACAO.md). O firebaseConfig web
@@ -373,7 +431,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.0";
+const VERSAO = "1.1";
 
 /* ---------------- utilidades puras ---------------- */
 function esc(s){
@@ -811,7 +869,7 @@ function erroSimples(e){
   return "Não deu certo agora. Tente de novo em instantes.";
 }
 function linkCliente(){
-  return location.href.split("#")[0].split("?")[0];
+  return location.href.split("#")[0].split("?")[0] + "#cliente";
 }
 function ordenarPedidos(lista){
   return lista.slice().sort(function(a,b){
@@ -1085,15 +1143,38 @@ let visaoAtual = "cliente";
 let resultadosBusca = [];
 let previaLink = null;
 
-function trocarVisao(nome){
+function visaoDaURL(){
+  const h = (location.hash || "").replace("#","").toLowerCase();
+  return ["cliente","telao","dono"].indexOf(h) >= 0 ? h : "cliente";
+}
+function trocarVisao(nome, atualizarEndereco){
+  if(["cliente","telao","dono"].indexOf(nome) < 0) nome = "cliente";
   visaoAtual = nome;
   ["cliente","telao","dono"].forEach(function(v){
     $("visao-"+v).classList.toggle("ativa", v===nome);
     $("nav-"+v).classList.toggle("ativo", v===nome);
   });
-  $("wrap").classList.toggle("largo", nome==="telao");
+  document.body.classList.toggle("modo-telao", nome==="telao");
+  if(atualizarEndereco !== false && location.hash !== "#"+nome)
+    location.hash = nome;
   if(nome==="telao") desenharQRs();
   window.scrollTo(0,0);
+}
+async function alternarTelaCheia(){
+  try{
+    if(document.fullscreenElement){
+      await document.exitFullscreen();
+      return;
+    }
+    const alvo = document.documentElement;
+    if(alvo.requestFullscreen) await alvo.requestFullscreen({navigationUI:"hide"});
+    else if(alvo.webkitRequestFullscreen) alvo.webkitRequestFullscreen();
+    if(screen.orientation && screen.orientation.lock){
+      try{ await screen.orientation.lock("landscape"); }catch(e){/* aparelho não permite: segue sem travar */}
+    }
+  }catch(e){
+    toast("Este aparelho não liberou a tela cheia. Gire o celular para a horizontal.");
+  }
 }
 function textoModo(){
   const c = estado.config;
@@ -1104,6 +1185,7 @@ function textoModo(){
 function renderizarTudo(){
   $("aviso-modo").hidden = !estado.modoLocal;
   $("nome-bar-topo").textContent = estado.config.nomeBar || "PedeSom";
+  $("nome-bar-telao").textContent = estado.config.nomeBar || "PedeSom";
   document.title = "PedeSom — " + (estado.config.nomeBar || "Jukebox do Bar");
   $("selo-modo").textContent = estado.configExiste || estado.modoLocal ? textoModo() : "Aguardando o dono configurar";
   $("texto-pausado").hidden = !estado.config.pedidosPausados;
@@ -1253,7 +1335,7 @@ function renderizarTelao(){
     : (atual ? (atual.pedidoId ? "Pedido da fila" : "Playlist da casa") : "Aguardando");
   $("telao-tocando").textContent = atual ? atual.titulo : (tocando ? tocando.titulo : "Nada tocando agora");
   $("telao-detalhe").textContent = atual ? (atual.canal || "") : "";
-  const proximas = fila.slice(0,3);
+  const proximas = fila.slice(0,5);
   $("telao-fila").innerHTML = proximas.length ? proximas.map(function(p,i){
     return '<div class="item"><div class="info"><div class="titulo">' + (i+1) + ". " + esc(p.titulo) + '</div>'
       + '<div class="detalhe">' + esc(p.nome ? "Pedido de " + p.nome : "Pedido da mesa") + '</div></div></div>';
@@ -1653,6 +1735,17 @@ $("btn-buscar").addEventListener("click", buscarYouTube);
 $("busca-texto").addEventListener("keydown", function(ev){ if(ev.key==="Enter") buscarYouTube(); });
 $("btn-usar-link").addEventListener("click", usarLink);
 $("btn-iniciar-telao").addEventListener("click", iniciarTelao);
+$("btn-tela-cheia").addEventListener("click", alternarTelaCheia);
+$("btn-sair-telao").addEventListener("click", ()=>trocarVisao("cliente"));
+$("btn-painel-telao").addEventListener("click", function(){
+  const painel = $("telao-painel");
+  painel.classList.toggle("recolhido");
+  this.textContent = painel.classList.contains("recolhido") ? "Mostrar painel" : "Ocultar painel";
+});
+document.addEventListener("fullscreenchange", function(){
+  $("btn-tela-cheia").textContent = document.fullscreenElement ? "Sair da tela cheia" : "Tela cheia";
+});
+window.addEventListener("hashchange", function(){ trocarVisao(visaoDaURL(), false); });
 $("btn-pular").addEventListener("click", pularMusica);
 $("btn-pausar").addEventListener("click", async function(){
   const pausar = !estado.config.pedidosPausados;
@@ -1697,6 +1790,7 @@ $("btn-dono-sair").addEventListener("click", async function(){
 });
 
 /* ---------------- início ---------------- */
+trocarVisao(visaoDaURL(), false);
 (async function iniciar(){
   const temConfig = FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.appId;
   estado.modoLocal = !temConfig;
