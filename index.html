@@ -37,7 +37,7 @@ header.topo{padding:20px 0 6px;text-align:center}
 .aviso-modo[hidden]{display:none}
 nav.visoes{
   position:sticky;top:0;z-index:20;display:grid;grid-template-columns:1fr 1fr 1fr;
-  gap:8px;padding:12px 0;background:linear-gradient(var(--bg) 82%,transparent);
+  gap:8px;padding:12px 0;background:var(--bg);box-shadow:0 10px 18px rgba(0,0,0,.45);
 }
 nav.visoes button{
   min-height:56px;border-radius:14px;border:1px solid var(--linha);
@@ -92,6 +92,21 @@ button.btn svg{width:22px;height:22px;flex:0 0 auto}
 .item .detalhe{color:var(--suave);font-size:14px;overflow-wrap:anywhere}
 .item .acoes{display:flex;flex-direction:column;gap:8px;justify-content:center;flex:0 0 132px}
 .item .acoes button{min-height:52px;font-size:16px}
+/* ---- Card de música v1.2: nome em cima, botão no canto inferior direito ---- */
+.item-musica{
+  display:grid;grid-template-columns:112px minmax(0,1fr);
+  grid-template-areas:"capa info" "capa acoes";
+  column-gap:14px;row-gap:10px;min-height:140px;
+}
+.item-musica img.capa{grid-area:capa;width:112px;height:100%;min-height:112px;align-self:stretch}
+.item-musica .info{grid-area:info;justify-content:flex-start;align-self:start}
+.item-musica .titulo{
+  font-size:18px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;
+}
+.item-musica .detalhe{margin-top:4px}
+.item-musica .acoes{grid-area:acoes;flex:none;justify-self:end;align-self:end}
+.item-musica .acoes button{width:auto;min-width:148px;min-height:50px;padding:10px 26px}
 .estado-vazio{color:var(--suave);text-align:center;padding:18px 8px}
 .status{font-weight:800}
 .status.aguardando_pagamento{color:var(--azul)}
@@ -183,6 +198,11 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
   .item img.capa{width:100%;height:auto;aspect-ratio:16/9}
   .item .acoes{flex-direction:row;flex:none}
   .item .acoes button{flex:1}
+  .item-musica{display:grid;grid-template-columns:88px minmax(0,1fr);min-height:128px}
+  .item-musica img.capa{width:88px;height:100%;min-height:104px;aspect-ratio:auto}
+  .item-musica .titulo{font-size:17px}
+  .item-musica .acoes{flex-direction:row}
+  .item-musica .acoes button{flex:none;min-width:132px;min-height:50px}
   .linha-busca{grid-template-columns:1fr 108px}
 }
 @media print{
@@ -407,13 +427,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">PedeSom v1.1 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">PedeSom v1.2 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   PedeSom v1.1 — Jukebox do Bar
+   PedeSom v1.2 — Jukebox do Bar
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    PedeSom (veja README-INSTALACAO.md). O firebaseConfig web
@@ -431,7 +451,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.1";
+const VERSAO = "1.2";
 
 /* ---------------- utilidades puras ---------------- */
 function esc(s){
@@ -1199,7 +1219,7 @@ function renderizarTudo(){
 }
 function itemMusicaHTML(m, rotuloBotao, acao, extra){
   const dur = m.duracaoSeg ? " • " + formatarDuracao(m.duracaoSeg) : "";
-  return '<div class="item">'
+  return '<div class="item item-musica">'
     + '<img class="capa" alt="" loading="lazy" src="https://i.ytimg.com/vi/' + esc(m.videoId) + '/mqdefault.jpg" onerror="this.style.display=\'none\'">'
     + '<div class="info"><div class="titulo">' + esc(m.titulo) + '</div>'
     + '<div class="detalhe">' + esc(m.canal || "") + esc(dur) + (extra ? "<br>" + extra : "") + '</div></div>'

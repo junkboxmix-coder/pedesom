@@ -1,4 +1,4 @@
-# PedeSom v1.1 — Jukebox do Bar
+# PedeSom v1.2 — Jukebox do Bar
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o dono aprova no caixa e a música toca no telão (YouTube
