@@ -89,6 +89,9 @@ button.btn.verde{background:linear-gradient(180deg,#6fe695,var(--verde));color:#
 button.btn:disabled{opacity:.45;cursor:not-allowed}
 button.btn svg{width:22px;height:22px;flex:0 0 auto}
 .mt{margin-top:12px}
+/* v1.16: primeiro acesso discreto, sem parecer botão principal */
+.link-discreto{display:block;margin:6px auto 0;padding:12px 16px;min-height:44px;background:none;border:0;color:var(--suave);font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.link-discreto[hidden]{display:none}
 .lista{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 .item{
   display:flex;gap:12px;align-items:stretch;background:var(--card2);
@@ -496,6 +499,7 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
       <input type="password" id="dono-senha" autocomplete="current-password" placeholder="Sua senha">
       <button type="button" class="btn mt" id="btn-dono-entrar">Entrar</button>
       <button type="button" class="btn sec mt" id="btn-dono-criar-admin" hidden>Criar primeiro administrador</button>
+      <button type="button" class="link-discreto" id="link-primeiro-acesso" hidden>Primeiro acesso</button>
       <p id="dono-login-erro" style="color:var(--vermelho);font-weight:700"></p>
     </div>
 
@@ -610,13 +614,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.15 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.16 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.15 — Peça sua música (jukebox do bar/festa)
+   euDj v1.16 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -634,7 +638,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.15";
+const VERSAO = "1.16";
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
@@ -1943,8 +1947,20 @@ function desenharQRs(){
   $("imprimir-nome").textContent = estado.config.nomeBar || "euDj";
 }
 let configFormPreenchido = false;
+let donoModoCriar = false; // v1.16: formulário de criar admin só pelo link discreto
 function renderizarDono(){
   const painel = $("dono-painel"), login = $("dono-login-caixa");
+  // v1.16: controles do login (vale também p/ simulação local)
+  const instalado = estado.bootstrapInstalado === true;
+  if(instalado) donoModoCriar = false;
+  $("btn-dono-criar-admin").hidden = !donoModoCriar;
+  $("btn-dono-entrar").hidden = donoModoCriar;
+  const linkPrimeiro = $("link-primeiro-acesso");
+  linkPrimeiro.hidden = instalado || (estado.bootstrapInstalado !== false && !donoModoCriar);
+  linkPrimeiro.textContent = donoModoCriar ? "Voltar para entrar" : "Primeiro acesso";
+  $("dono-login-texto").textContent = donoModoCriar
+    ? "Primeiro uso: crie a conta do primeiro administrador. Faça isso antes de divulgar o link."
+    : "Entre com o e-mail e a senha do administrador.";
   if(estado.modoLocal){
     login.hidden = true; painel.hidden = false;
     $("dono-quem").textContent = "Modo teste local: controle liberado só neste aparelho, sem sincronizar.";
@@ -1955,12 +1971,6 @@ function renderizarDono(){
     $("btn-dono-sair").hidden = false;
   }else{
     login.hidden = false; painel.hidden = true;
-    const semAdmin = estado.bootstrapInstalado === false;
-    $("btn-dono-criar-admin").hidden = !semAdmin;
-    $("btn-dono-entrar").hidden = semAdmin;
-    $("dono-login-texto").textContent = semAdmin
-      ? "Primeiro uso: crie a conta do primeiro administrador. Faça isso antes de divulgar o link."
-      : "Entre com o e-mail e a senha do administrador.";
   }
   if(!painel.hidden && !configFormPreenchido && estado.pronto){
     preencherFormConfig();
@@ -2965,6 +2975,11 @@ $("btn-copiar-link").addEventListener("click", async function(){
   catch(e){ toast("Copie o link mostrado na tela."); }
 });
 $("btn-imprimir-qr").addEventListener("click", function(){ desenharQRs(); window.print(); });
+$("link-primeiro-acesso").addEventListener("click", function(){
+  donoModoCriar = !donoModoCriar;
+  $("dono-login-erro").textContent = "";
+  renderizarDono();
+});
 $("btn-dono-entrar").addEventListener("click", async function(){
   $("dono-login-erro").textContent = "";
   try{ await loja.entrarDono($("dono-email").value.trim(), $("dono-senha").value); toast("Bem-vindo, dono."); }
@@ -2976,6 +2991,7 @@ $("btn-dono-criar-admin").addEventListener("click", async function(){
   if(!email || senha.length < 6){ $("dono-login-erro").textContent = "Informe e-mail e uma senha com pelo menos 6 caracteres."; return; }
   try{
     await loja.criarPrimeiroAdmin(email, senha);
+    donoModoCriar = false;
     configFormPreenchido = false;
     toast("Primeiro administrador criado. Agora confira as configurações.");
   }catch(e){ $("dono-login-erro").textContent = erroSimples(e); }

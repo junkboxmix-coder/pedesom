@@ -1,4 +1,4 @@
-# euDj v1.15 — Peça sua música (jukebox do bar/festa)
+# euDj v1.16 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o administrador aprova no caixa e a música toca no telão (YouTube
@@ -20,6 +20,16 @@ fica guardada.
 > sincronizando**. Sem o `firebaseConfig` preenchido, o sistema abre em
 > **modo teste local** (um aparelho só, aviso na tela). Só vira sistema de
 > verdade depois dos passos abaixo, com publicação conferida no link.
+
+## Novidades da v1.16
+
+- **Login do administrador limpo (só site):** saiu o botão chamativo de
+  criar administrador da tela de login. O login normal fica em destaque
+  e, em instalação nova (sem administrador ainda), aparece só um link
+  pequeno e discreto **Primeiro acesso** embaixo do formulário, que abre
+  a criação do primeiro administrador e volta com **Voltar para entrar**.
+  Com o sistema já instalado, o link nem aparece. A proteção continua no
+  banco: depois de instalado, ninguém se promove pelo primeiro acesso.
 
 ## Novidades da v1.15
 
