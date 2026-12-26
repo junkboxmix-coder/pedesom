@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// euDj v1.12 — Jukebox do Bar (um bar/festa: barId "principal")
+// euDj v1.13 — Jukebox do Bar (um bar/festa: barId "principal")
 // Princípio: validação só na tela não é segurança. Preço, modo, status
 // inicial e transições são conferidos aqui, no banco. Cliente nunca
 // marca pago/aprovado; só administrador confirma pagamento e aprova.
@@ -35,7 +35,14 @@ rules_version = '2';
 // Risco residual honesto: depois que a duração passa, qualquer logado
 // pode encerrar a música atual (mesmo se a TV pausou) e promover qualquer
 // aprovada (não necessariamente a primeira) quando a trava libera.
-// PUBLICAR ESTAS REGRAS ANTES DO SITE v1.12.
+// v1.13 TRAVA VELHA NUNCA PRENDE A FILA: travaLiberada aceita anterior
+// em qualquer estado que não seja 'tocando' (tocada/erro/recusado/
+// cancelado/aguardando_*), anterior inexistente, a própria trava já
+// apontando para o pedido promovido, ou anterior encerrado na mesma
+// transação (getAfter tocada/erro — a guarda de tempo do update do
+// anterior continua valendo). Só bloqueia anterior 'tocando' dentro da
+// duração: ninguém promove por cima nem pula antes da hora.
+// PUBLICAR ESTAS REGRAS ANTES DO SITE v1.13.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -243,9 +250,15 @@ service cloud.firestore {
         + duration.value(duracaoEfetivaSeg(d) + 2, 's');
     }
     function travaLiberada(pedidoIdAnterior) {
+      // v1.13: só 'tocando' bloqueia. Anterior encerrado (tocada/erro/
+      // recusado/cancelado), pendente velho ou inexistente libera — trava
+      // velha nunca prende a fila. Anterior 'tocando' só libera se for
+      // encerrado na mesma transação/lote (getAfter), e esse update
+      // continua sujeito à guarda de tempo (ou a administrador).
       return pedidoIdAnterior == null
         || !exists(/databases/$(database)/documents/pedidos/$(pedidoIdAnterior))
-        || get(/databases/$(database)/documents/pedidos/$(pedidoIdAnterior)).data.status in ['tocada','erro'];
+        || get(/databases/$(database)/documents/pedidos/$(pedidoIdAnterior)).data.status != 'tocando'
+        || getAfter(/databases/$(database)/documents/pedidos/$(pedidoIdAnterior)).data.status in ['tocada','erro'];
     }
     function transicaoAdmin(antes, depois) {
       let cfg = get(/databases/$(database)/documents/config/publico).data;
@@ -310,7 +323,9 @@ service cloud.firestore {
             // na mesma transação/lote, e a anterior já encerrou
             get(/databases/$(database)/documents/pedidos/$(request.resource.data.pedidoId)).data.status == 'aprovado'
             && getAfter(/databases/$(database)/documents/pedidos/$(request.resource.data.pedidoId)).data.status == 'tocando'
-            && (resource == null || travaLiberada(resource.data.pedidoId))
+            && (resource == null
+                || resource.data.pedidoId == request.resource.data.pedidoId
+                || travaLiberada(resource.data.pedidoId))
           )
         );
       allow delete: if false;

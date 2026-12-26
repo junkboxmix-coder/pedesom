@@ -1,4 +1,4 @@
-# euDj v1.12 — Peça sua música (jukebox do bar/festa)
+# euDj v1.13 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o administrador aprova no caixa e a música toca no telão (YouTube
@@ -20,6 +20,30 @@ fica guardada.
 > sincronizando**. Sem o `firebaseConfig` preenchido, o sistema abre em
 > **modo teste local** (um aparelho só, aviso na tela). Só vira sistema de
 > verdade depois dos passos abaixo, com publicação conferida no link.
+
+## Novidades da v1.13
+
+- **Trava velha nunca prende a fila (correção urgente):** na v1.12 o
+  telão podia ficar em "Aguardando a fila liberar para avançar..." com
+  músicas aprovadas esperando e nada tocando. Causa: na transação de
+  promoção, o telão anônimo tentava **ler o pedido anterior** da trava
+  `fila/atual`, mas as regras só deixam ler pedido aprovado/tocando (ou
+  próprio/administrador) — anterior encerrado negava a leitura e a
+  transação morria em toda tentativa. Além disso, `travaLiberada` só
+  aceitava anterior `tocada`/`erro`.
+- **Correção no site:** a promoção não lê mais o pedido anterior; quem
+  decide se a trava liberou são as regras, que enxergam o anterior sem
+  vazar dados. Música marcada `tocando` com a duração já passada é
+  encerrada e a próxima promovida na mesma transação, com retry
+  automático e sem login.
+- **Correção nas regras:** `travaLiberada` aceita anterior em qualquer
+  estado que não seja `tocando` (`tocada`/`erro`/`recusado`/`cancelado`/
+  pendente velho), anterior inexistente, trava já apontando para o
+  pedido promovido, ou anterior encerrado na mesma transação
+  (`getAfter`). Só bloqueia anterior `tocando` dentro da duração:
+  ninguém promove por cima nem pula antes da hora. Administrador
+  continua pulando na hora.
+- **PUBLICAR AS REGRAS DO FIRESTORE ANTES DO SITE v1.13.**
 
 ## Novidades da v1.12
 

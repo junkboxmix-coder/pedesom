@@ -609,13 +609,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.12 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.13 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.12 — Peça sua música (jukebox do bar/festa)
+   euDj v1.13 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -633,7 +633,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.12";
+const VERSAO = "1.13";
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
@@ -1156,9 +1156,13 @@ function criarLojaLocal(){
       Object.assign(p, limpo, {atualizadoEmMs: Date.now()});
       salvar(); publicar();
     },
-    promoverProxima: async function(id){
+    promoverProxima: async function(id, encerrarAnteriorId){
       const p = dados.pedidos.find(x=>x.id===id);
       if(!p || p.status !== "aprovado") throw new Error("fila ocupada");
+      if(encerrarAnteriorId){
+        const ant = dados.pedidos.find(x=>x.id===encerrarAnteriorId);
+        if(ant && ant.status === "tocando"){ ant.status = "tocada"; ant.atualizadoEmMs = Date.now(); }
+      }
       if(dados.pedidos.some(x=>x.status==="tocando")) throw new Error("fila ocupada");
       p.status = "tocando"; p.atualizadoEmMs = Date.now();
       salvar(); publicar();
@@ -1392,9 +1396,15 @@ async function criarLojaFirebase(){
       delete dados.criadoEmMs; delete dados.atualizadoEmMs;
       await F.updateDoc(F.doc(db,"pedidos",id), dados);
     },
-    promoverProxima: async function(id){
-      // v1.12 fila automática: transação na trava fila/atual — só promove
-      // se a anterior já encerrou (tocada/erro); duas TVs não promovem juntas.
+    promoverProxima: async function(id, encerrarAnteriorId){
+      // v1.13 fila automática: transação na trava fila/atual. NÃO ler o
+      // pedido anterior aqui: telão anônimo não tem permissão de leitura
+      // de pedido encerrado (só aprovado/tocando/próprio/admin), e essa
+      // leitura negada matava a transação para sempre (fila presa com
+      // aprovadas esperando). Quem decide se a trava liberou são as
+      // regras (travaLiberada), que enxergam o anterior sem vazar dados:
+      // só bloqueia anterior tocando dentro da duração. Se a anterior
+      // tocando já passou da duração, ela é encerrada na mesma transação.
       await F.runTransaction(db, async function(tx){
         const travaRef = F.doc(db,"fila","atual");
         const pedidoRef = F.doc(db,"pedidos",id);
@@ -1402,10 +1412,11 @@ async function criarLojaFirebase(){
         const pedido = await tx.get(pedidoRef);
         if(!pedido.exists() || pedido.data().status !== "aprovado")
           throw new Error("fila ocupada");
-        if(trava.exists() && trava.data().pedidoId && trava.data().pedidoId !== id){
-          const anterior = await tx.get(F.doc(db,"pedidos",trava.data().pedidoId));
-          if(anterior.exists() && ["tocada","erro"].indexOf(anterior.data().status) < 0)
-            throw new Error("fila ocupada");
+        if(encerrarAnteriorId && encerrarAnteriorId !== id){
+          const anteriorRef = F.doc(db,"pedidos",encerrarAnteriorId);
+          const anterior = await tx.get(anteriorRef); // tocando é leitura pública
+          if(anterior.exists() && anterior.data().status === "tocando")
+            tx.update(anteriorRef, {status:"tocada", atualizadoEm:F.serverTimestamp()});
         }
         tx.update(pedidoRef, {status:"tocando", atualizadoEm:F.serverTimestamp()});
         tx.set(travaRef, {barId:BAR_ID, pedidoId:id, atualizadoEm:F.serverTimestamp()});
@@ -2535,18 +2546,32 @@ async function telaoProxima(){
   trocandoDeMusica = true;
   try{
     const tocando = pedidoTocando();
+    let encerrarAnteriorId = null;
     if(tocando){
-      if(!telaoAtual || telaoAtual.pedidoId !== tocando.id)
-        telaoTocar(tocando.videoId, tocando.titulo, tocando.canal, tocando.id);
-      return;
+      // v1.13: música marcada tocando mas com a duração já passada
+      // (TV desligou/reiniciou, evento de fim perdido) não prende a
+      // fila: encerra e promove a próxima na mesma transação. Dentro
+      // da duração, toca/espera normalmente — ninguém pula antes da hora.
+      const duracao = tocando.duracaoSeg || estado.config.duracaoMaxSeg || 420;
+      const expirado = tocando.atualizadoEmMs
+        && Date.now() > tocando.atualizadoEmMs + (duracao + 2) * 1000
+        && (!telaoAtual || telaoAtual.pedidoId !== tocando.id
+            || (Date.now() - telaoAtual.inicioMs) / 1000 > duracao + 45);
+      if(!expirado){
+        if(!telaoAtual || telaoAtual.pedidoId !== tocando.id)
+          telaoTocar(tocando.videoId, tocando.titulo, tocando.canal, tocando.id);
+        return;
+      }
+      encerrarAnteriorId = tocando.id;
+      if(telaoAtual && telaoAtual.pedidoId === tocando.id) telaoAtual = null;
     }
     const fila = filaAprovada();
     if(fila.length){
       const proxima = fila[0];
       try{
-        await loja.promoverProxima(proxima.id);
+        await loja.promoverProxima(proxima.id, encerrarAnteriorId);
       }catch(e){
-        telaoTravado = {pedidoId: proxima.id, status: "tocando"};
+        telaoTravado = {pedidoId: proxima.id, status: "tocando", encerrarAnteriorId: encerrarAnteriorId};
         telaoMostrarAviso("Aguardando a fila liberar para a próxima música…", true);
         telaoAgendarNovaTentativa();
         return;
@@ -2554,6 +2579,10 @@ async function telaoProxima(){
       telaoEsconderAviso();
       telaoTocar(proxima.videoId, proxima.titulo, proxima.canal, proxima.id);
       return;
+    }
+    if(encerrarAnteriorId){
+      try{ await loja.atualizarPedido(encerrarAnteriorId, {status:"tocada"}); }
+      catch(e){ /* retry pelo aviso abaixo não se aplica: próxima mudança tenta de novo */ }
     }
     // fila vazia: playlist da casa
     if(estado.catalogo.length){
@@ -2605,7 +2634,7 @@ async function telaoTentarAvancar(){
   if(!telaoTravado){ telaoEsconderAviso(); telaoProxima(); return; }
   const travado = telaoTravado;
   try{
-    if(travado.status === "tocando") await loja.promoverProxima(travado.pedidoId);
+    if(travado.status === "tocando") await loja.promoverProxima(travado.pedidoId, travado.encerrarAnteriorId || null);
     else await loja.atualizarPedido(travado.pedidoId, {status: travado.status});
   }catch(e){
     telaoMostrarAviso("Aguardando a fila liberar para avançar… confira a internet da TV se demorar.", true);
