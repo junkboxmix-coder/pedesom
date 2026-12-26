@@ -1,0 +1,231 @@
+# PedeSom v1 — Jukebox do Bar
+
+Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
+pelo celular, o dono aprova no caixa e a música toca no telão (YouTube
+incorporado, sem baixar nada). Três visões só: **Cliente**, **Telão** e
+**Dono**.
+
+Primeiro uso pensado: festa na **VIP Conveniência** — o jukebox toca
+**antes, no intervalo e depois** da atração. Ele **não substitui DJ nem
+cantor**: durante a atração, o dono toca em **Pausar pedidos** e a fila
+fica guardada.
+
+> Estado desta entrega: **pronto localmente, não publicado e não
+> sincronizando**. Sem o `firebaseConfig` preenchido, o sistema abre em
+> **modo teste local** (um aparelho só, aviso na tela). Só vira sistema de
+> verdade depois dos passos abaixo, com publicação conferida no link.
+
+---
+
+## O que tem neste pacote
+
+| Arquivo | Para quê |
+|---|---|
+| `index.html` | O sistema inteiro (site estático) |
+| `firestore.rules` | Regras de segurança do banco — publicar no Firebase |
+| `README-INSTALACAO.md` | Este passo a passo |
+| `SEGURANCA-14-TESTES.md` | Os 14 testes de segurança mapeados nesta v1 |
+
+## Testar agora, sem instalar nada (modo teste local)
+
+1. Abra o `index.html` no navegador do celular ou do computador.
+2. Vai aparecer o aviso **"Modo teste local — ainda não sincroniza
+   aparelhos"**. É esperado.
+3. Na visão **Dono**, configure modo/preço/Pix e cadastre a playlist da
+   casa. Na visão **Cliente**, peça uma música. Aprove no **Dono** e veja
+   no **Telão** (toque em **Iniciar telão**).
+4. Tudo fica salvo só naquele aparelho. Serve para conhecer e treinar,
+   não para a festa.
+
+---
+
+## Instalação de verdade (passo a passo pelo celular)
+
+Faça com calma, na ordem. Não divulgue o link antes do passo 7
+(primeiro administrador).
+
+### 1. Criar o projeto Firebase próprio
+
+1. Abra `console.firebase.google.com` e entre com a conta Google que vai
+   ser dona do PedeSom. **Projeto próprio, separado** dos outros sistemas.
+2. **Adicionar projeto** → nome sugerido: `pedesom-jukebox`.
+3. Google Analytics: pode desligar (não precisa).
+
+### 2. Criar o banco Firestore
+
+1. No menu: **Build → Firestore Database → Criar banco de dados**.
+2. Local: **`southamerica-east1` (São Paulo)**. Não dá para trocar depois.
+3. Modo: **produção** (as regras deste pacote entram no passo 5).
+
+### 3. Ligar os logins (Authentication)
+
+1. **Build → Authentication → Começar**.
+2. Em **Sign-in method**, ative **E-mail/senha** (login do dono).
+3. Ative também **Anônimo** (cliente pede sem criar conta).
+
+### 4. Registrar o app Web e colar o firebaseConfig
+
+1. Na página inicial do projeto: ícone **`</>` (Web)** → apelido
+   `pedesom-web` → registrar.
+2. O console mostra um bloco `firebaseConfig` com `apiKey`, `authDomain`,
+   `projectId` etc.
+3. Abra o `index.html`, ache no topo do script o bloco marcado
+   **"COLE AQUI o firebaseConfig"** e cole os valores.
+4. O `firebaseConfig` web **não é senha** — ele só identifica o projeto.
+   **Nunca** cole no código (nem mande pelo chat) senha, token ou chave
+   privada.
+
+### 5. Publicar as regras do banco
+
+1. **Firestore Database → Regras**.
+2. Apague o conteúdo e cole o arquivo `firestore.rules` inteiro.
+3. **Publicar**. Sem isso, ou nada funciona, ou fica aberto demais —
+   não pule este passo.
+
+### 6. Publicar o site no GitHub Pages
+
+1. **Confira a conta e o repositório certos antes de publicar** — conta
+   de um sistema nunca publica o de outro. Repositório sugerido:
+   `pedesom` (público, para o Pages gratuito funcionar).
+2. Suba o `index.html` (com o `firebaseConfig` já colado).
+3. **Settings → Pages** → branch `main`, pasta raiz → salvar.
+4. Abra o link publicado no celular e confirme que é a versão nova
+   (se mostrar versão guardada, feche e abra de novo).
+
+### 7. Criar o primeiro administrador (antes de divulgar o link)
+
+1. Abra o link publicado, visão **Dono**.
+2. Como ainda não há administrador, aparece **Criar primeiro
+   administrador**. Informe seu e-mail e uma senha forte.
+3. Depois de criado, esse botão some e ninguém mais consegue virar
+   administrador sozinho (as regras bloqueiam no banco).
+4. Confira as **Configurações**: nome do bar/festa, modo de cobrança,
+   preço, aprovação obrigatória (ligada por padrão), duração máxima,
+   termos bloqueados, Pix e playlist da casa.
+
+### 8. Autorizar o domínio no Firebase
+
+1. **Authentication → Settings → Authorized domains → Add domain**.
+2. Adicione o domínio do GitHub Pages (ex.: `sua-conta.github.io`).
+3. Sem isso, o login do dono pode ser recusado no link publicado.
+
+### 9. Chave da busca no YouTube (opcional, recomendado)
+
+Sem a chave, o cliente cola o link do YouTube ou escolhe na playlist da
+casa — funciona. Com a chave, ele busca pelo nome.
+
+1. Abra `console.cloud.google.com` no **mesmo projeto** do Firebase.
+2. **APIs e serviços → Biblioteca** → ative **YouTube Data API v3**.
+3. **APIs e serviços → Credenciais → Criar credenciais → Chave de API**.
+4. **Restrinja a chave** (obrigatório):
+   - Restrição de aplicativo: **Referenciadores HTTP** → adicione o
+     domínio do site (ex.: `sua-conta.github.io/*`).
+   - Restrição de API: só **YouTube Data API v3**.
+5. Cole a chave no sistema: visão **Dono → Configurações → Chave da API
+   do YouTube**. Nunca mande a chave pelo chat.
+6. Cota: a busca consome cota da API (padrão diário limitado — na prática,
+   cerca de 100 buscas por dia no plano gratuito). Por isso a busca só
+   acontece quando o cliente toca em **Buscar**, nunca a cada tecla.
+   Se a cota acabar, o sistema continua pelo link/playlist.
+
+### 10. Pix da casa
+
+1. Visão **Dono → Configurações → Pix da casa**: chave, nome de quem
+   recebe e cidade. Salve **no sistema** — nunca mande a chave pelo chat.
+2. Faça um pedido de teste e pague você mesmo um valor pequeno para
+   conferir se o QR cai na conta certa **antes da festa**.
+
+### 11. Teste completo (2 celulares + TV/notebook)
+
+- [ ] Celular 1 (cliente): abrir pelo QR, pedir uma música.
+- [ ] Celular 2 (caixa/dono): confirmar pagamento (se houver) e aprovar.
+- [ ] TV/notebook/TV Box: abrir a visão **Telão**, tocar **Iniciar
+      telão**, a música toca com som no equipamento da casa.
+- [ ] Pular uma música pelo celular do dono.
+- [ ] Pausar pedidos e tentar pedir de outro celular (tem que bloquear).
+- [ ] Liberar e pedir de novo.
+
+---
+
+## Checklist antes da festa (Réveillon e Ressaca da Virada)
+
+Contexto: Réveillon 31/12/2026 às 21h com DJ e Ressaca da Virada VIP
+02/01/2027 às 20h com cantor e DJ. O jukebox é para **antes, intervalo e
+depois** da atração.
+
+- [ ] **Internet do local** testada no horário da festa (Wi-Fi ou dados
+      móveis do aparelho do telão). Sem internet, não há YouTube nem
+      sincronização.
+- [ ] **TV/notebook/TV Box ligado no som**, com o navegador aberto na
+      visão **Telão** e login do dono feito nesse aparelho (é ele que
+      avança a fila sozinho).
+- [ ] Abrir o telão e tocar **Iniciar telão** antes de abrir a casa
+      (o navegador só libera o som depois desse toque).
+- [ ] Playlist da casa cadastrada (toca quando a fila esvazia).
+- [ ] QR do cliente impresso nas mesas e/ou no telão.
+- [ ] Pedir de **outro celular**, aprovar no caixa, ouvir tocar.
+- [ ] Testar **Pular** e **Pausar pedidos** (pausa durante DJ/cantor).
+- [ ] Modo de cobrança definido e testado (grátis, ficha ou Pix).
+- [ ] **Plano B se a internet cair:** playlist baixada/pen drive do DJ ou
+      som ambiente da casa assumem; o jukebox volta quando a internet
+      voltar. Não prometa pedido pelo celular sem internet.
+- [ ] Celular do caixa carregado e com o login do dono aberto.
+
+## ECAD, YouTube Premium e anúncios (responsabilidade da casa)
+
+- Tocar música em ambiente público pode exigir licença do **ECAD** —
+  isso é da casa, com ou sem jukebox. O sistema só organiza os pedidos;
+  **não licencia música**.
+- Os vídeos tocam incorporados do YouTube, na conta/navegador do telão.
+  Sem **YouTube Premium** no telão, anúncio pode entrar no meio da fila.
+  Premium e ECAD são decisão e custo da casa.
+- Vídeo com incorporação bloqueada pelo dono do canal não toca: o telão
+  pula sozinho e avisa. A busca já filtra incorporáveis; link colado
+  pode cair nesse caso.
+
+## Como funciona no dia a dia
+
+- **Cliente:** QR → busca ou cola o link ou escolhe da playlist → botão
+  **Pedir**. Se for ficha/Pix, paga e mostra o código de 6 letras no
+  caixa. Acompanha o estado e a posição em **Meus pedidos** e pode
+  cancelar enquanto estiver pendente.
+- **Dono/caixa:** confirma **Pix recebido**/**Ficha recebida** (só o
+  caixa confirma — cliente nunca marca pago), aprova ou recusa, pula,
+  pausa na atração, limpa o histórico.
+- **Telão:** tocando agora, próximas 3 e QR do cliente. Avança sozinho,
+  obedece o pular do dono e toca a playlist da casa com a fila vazia.
+- Duplicada: o sistema bloqueia música já pendente/na fila que o cliente
+  enxerga e avisa o dono na aprovação se outra igual estiver nos
+  pedidos.
+- Preço digitado com vírgula do seu jeito (ex.: `2,50`), sem máscara de
+  centavos. No banco, o preço do pedido é conferido contra a
+  configuração — preço adulterado no celular é recusado pelas regras.
+
+## Limitações honestas desta v1
+
+- Um bar/festa por instalação (preparado com `barId` para multi-bar
+  depois). Vender para vários bares pede uma v2 multi-bar.
+- Pagamento Pix é **confirmação manual** do caixa (sem Pix dinâmico
+  automático). Confira o valor e o código antes de tocar em
+  **Pix recebido**.
+- Sem App Check/rate limit ainda: escrita pública de pedido tem
+  validação nas regras, mas spam em massa só se freia de verdade com
+  App Check no console (passo futuro recomendado).
+- Busca do YouTube depende da cota gratuita da API.
+- O telão precisa estar logado como dono para avançar a fila sozinho;
+  trate esse aparelho como confiável e saia do login ao guardar.
+- Backup: exportação manual pelo console do Firebase. Backup automático
+  (PITR) é recurso de plano pago — decidir depois, sem pressa.
+- Alertas de cota/custo do Firebase: vale ligar no console para não ser
+  pego de surpresa.
+
+## Se algo der errado
+
+| Sintoma | Confira primeiro |
+|---|---|
+| Aviso "modo teste local" no link publicado | `firebaseConfig` não foi colado ou o Pages subiu a versão antiga |
+| Login do dono recusado | Domínio autorizado (passo 8) e e-mail/senha certos |
+| Pedido recusado pelo banco | Regras publicadas (passo 5) e configuração salva pelo dono |
+| Busca não funciona | Chave da API, restrição de domínio e cota do dia |
+| Telão não avança sozinho | Telão logado como dono e botão **Iniciar telão** tocado |
+| Música não toca e pula | Vídeo com incorporação bloqueada ou removido — normal, o telão pula |

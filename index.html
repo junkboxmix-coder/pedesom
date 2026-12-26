@@ -1,0 +1,1734 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PedeSom — Jukebox do Bar</title>
+<meta name="description" content="Peça sua música pelo celular e veja a fila no telão.">
+<style>
+:root{
+  --bg:#0b0b0d; --bg2:#141317; --card:#1b1a20; --card2:#222129;
+  --linha:#33313d; --texto:#f5f1e6; --suave:#b8b2a4;
+  --ouro:#e8b93c; --ouro2:#f6d365; --ouro-texto:#1a1405;
+  --verde:#3ecf6e; --vermelho:#ff5a5a; --azul:#5ab0ff;
+  --raio:16px;
+}
+*{box-sizing:border-box}
+input,select,textarea,button{min-width:0}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(1200px 500px at 50% -120px,#2a2110 0%,var(--bg) 55%);
+  color:var(--texto);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  font-size:17px; line-height:1.45;
+  -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:620px;margin:0 auto;padding:0 14px 90px}
+.wrap.largo{max-width:1100px}
+header.topo{padding:20px 0 6px;text-align:center}
+.logo{font-size:34px;font-weight:900;letter-spacing:.5px;line-height:1.05}
+.logo .ouro{color:var(--ouro)}
+.logo-sub{color:var(--suave);font-size:15px;margin-top:4px}
+.nome-bar{font-size:20px;font-weight:800;color:var(--ouro2);margin-top:8px}
+.aviso-modo{
+  margin:14px 0 0;padding:12px 14px;border:1px solid var(--ouro);
+  border-radius:var(--raio);background:#241c08;color:#ffe9a8;
+  font-weight:700;text-align:center;font-size:15px;
+}
+.aviso-modo[hidden]{display:none}
+nav.visoes{
+  position:sticky;top:0;z-index:20;display:grid;grid-template-columns:1fr 1fr 1fr;
+  gap:8px;padding:12px 0;background:linear-gradient(var(--bg) 82%,transparent);
+}
+nav.visoes button{
+  min-height:56px;border-radius:14px;border:1px solid var(--linha);
+  background:var(--card);color:var(--texto);font-size:17px;font-weight:800;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 4px;
+}
+nav.visoes button.ativo{background:linear-gradient(180deg,var(--ouro2),var(--ouro));color:var(--ouro-texto);border-color:var(--ouro)}
+nav.visoes svg{width:22px;height:22px;flex:0 0 auto}
+section.visao{display:none}
+section.visao.ativa{display:block}
+.card{
+  background:var(--card);border:1px solid var(--linha);border-radius:var(--raio);
+  padding:16px;margin:14px 0;
+}
+.card h2{margin:0 0 6px;font-size:21px}
+.card h3{margin:0 0 6px;font-size:18px}
+.card p{margin:6px 0;color:var(--suave)}
+.selo{
+  display:inline-block;padding:4px 12px;border-radius:999px;font-weight:800;font-size:14px;
+  background:#2a2110;color:var(--ouro2);border:1px solid var(--ouro);
+}
+.selo.pausado{background:#33120f;color:#ffb3a8;border-color:var(--vermelho)}
+label{display:block;font-weight:700;margin:14px 0 6px}
+input[type=text],input[type=email],input[type=password],input[type=number],select,textarea{
+  width:100%;min-height:54px;border-radius:12px;border:1px solid var(--linha);
+  background:var(--bg2);color:var(--texto);font-size:17px;padding:12px 14px;
+}
+textarea{min-height:86px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ouro)}
+.linha2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.linha-busca{display:grid;grid-template-columns:1fr 128px;gap:10px}
+button.btn{
+  min-height:56px;width:100%;border-radius:14px;border:1px solid var(--ouro);
+  background:linear-gradient(180deg,var(--ouro2),var(--ouro));color:var(--ouro-texto);
+  font-size:18px;font-weight:900;cursor:pointer;padding:10px 12px;
+  display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;
+}
+button.btn.sec{background:var(--card2);color:var(--texto);border-color:var(--linha)}
+button.btn.perigo{background:#33120f;color:#ffb3a8;border-color:var(--vermelho)}
+button.btn.verde{background:linear-gradient(180deg,#6fe695,var(--verde));color:#06280f;border-color:var(--verde)}
+button.btn:disabled{opacity:.45;cursor:not-allowed}
+button.btn svg{width:22px;height:22px;flex:0 0 auto}
+.mt{margin-top:12px}
+.lista{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.item{
+  display:flex;gap:12px;align-items:stretch;background:var(--card2);
+  border:1px solid var(--linha);border-radius:14px;padding:12px;
+}
+.item img.capa{width:96px;height:54px;object-fit:cover;border-radius:8px;flex:0 0 auto;background:#000}
+.item .info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+.item .titulo{font-weight:800;overflow-wrap:anywhere}
+.item .detalhe{color:var(--suave);font-size:14px;overflow-wrap:anywhere}
+.item .acoes{display:flex;flex-direction:column;gap:8px;justify-content:center;flex:0 0 132px}
+.item .acoes button{min-height:52px;font-size:16px}
+.estado-vazio{color:var(--suave);text-align:center;padding:18px 8px}
+.status{font-weight:800}
+.status.aguardando_pagamento{color:var(--azul)}
+.status.aguardando_aprovacao{color:var(--ouro2)}
+.status.aprovado{color:var(--verde)}
+.status.tocando{color:var(--verde)}
+.status.recusado,.status.cancelado,.status.erro{color:var(--vermelho)}
+.status.tocada{color:var(--suave)}
+.codigo{font-size:26px;font-weight:900;letter-spacing:3px;color:var(--ouro2);text-align:center}
+.qr-caixa{text-align:center;margin:12px 0}
+.qr-caixa canvas{background:#fff;border-radius:12px;padding:10px;max-width:100%;height:auto}
+.copia-cola{word-break:break-all;background:var(--bg2);border:1px solid var(--linha);border-radius:12px;padding:12px;font-size:13px;color:var(--suave)}
+.check{display:flex;align-items:center;gap:12px;margin:14px 0;font-weight:700}
+.check input{width:28px;height:28px;accent-color:var(--ouro);flex:0 0 auto}
+details.card summary{font-weight:900;font-size:19px;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.player-caixa{
+  position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:var(--raio);
+  overflow:hidden;border:1px solid var(--linha);
+}
+.player-caixa iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.iniciar-telao{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;background:radial-gradient(600px 300px at 50% 40%,#2a2110,#000 75%);text-align:center;padding:20px;
+}
+.iniciar-telao button{max-width:420px;min-height:72px;font-size:24px}
+.tocando-agora{font-size:26px;font-weight:900;overflow-wrap:anywhere}
+.fila-telao{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:820px){
+  .fila-telao{grid-template-columns:1fr 1fr 1fr}
+  .telao-grade{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
+}
+.toast{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:50;
+  background:#26241d;color:var(--texto);border:1px solid var(--ouro);border-radius:14px;
+  padding:14px 18px;font-weight:800;max-width:min(92vw,520px);text-align:center;
+  box-shadow:0 12px 34px rgba(0,0,0,.55);display:none;
+}
+.toast.mostra{display:block}
+.rodape{color:var(--suave);font-size:13px;text-align:center;margin-top:26px}
+@media(max-width:430px){
+  .item{flex-direction:column}
+  .item img.capa{width:100%;height:auto;aspect-ratio:16/9}
+  .item .acoes{flex-direction:row;flex:none}
+  .item .acoes button{flex:1}
+  .linha-busca{grid-template-columns:1fr 108px}
+}
+@media print{
+  body{background:#fff;color:#000}
+  nav.visoes,header.topo,.nao-imprimir{display:none!important}
+  section.visao{display:none!important}
+  #imprimir-qr{display:block!important}
+}
+#imprimir-qr{display:none;text-align:center;color:#000}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <header class="topo">
+    <div class="logo">Pede<span class="ouro">Som</span></div>
+    <div class="logo-sub">Jukebox do Bar — peça sua música pelo celular</div>
+    <div class="nome-bar" id="nome-bar-topo">VIP Conveniência</div>
+    <div class="aviso-modo" id="aviso-modo" hidden>Modo teste local — ainda não sincroniza aparelhos</div>
+  </header>
+
+  <nav class="visoes" aria-label="Visões do sistema">
+    <button type="button" id="nav-cliente" class="ativo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      Cliente
+    </button>
+    <button type="button" id="nav-telao">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg>
+      Telão
+    </button>
+    <button type="button" id="nav-dono">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>
+      Dono
+    </button>
+  </nav>
+
+  <!-- ============ CLIENTE ============ -->
+  <section class="visao ativa" id="visao-cliente">
+    <div class="card">
+      <h2>Peça sua música</h2>
+      <p><span class="selo" id="selo-modo">Carregando…</span></p>
+      <p id="texto-pausado" hidden><span class="selo pausado">Pedidos pausados agora — a atração está no palco. Já já libera.</span></p>
+      <div class="linha2">
+        <div>
+          <label for="cliente-nome">Seu nome (opcional)</label>
+          <input type="text" id="cliente-nome" maxlength="30" autocomplete="off" placeholder="Ex.: Maria">
+        </div>
+        <div>
+          <label for="cliente-mesa">Mesa (opcional)</label>
+          <input type="text" id="cliente-mesa" maxlength="10" autocomplete="off" placeholder="Ex.: 12">
+        </div>
+      </div>
+      <label for="busca-texto">Buscar música ou artista</label>
+      <div class="linha-busca">
+        <input type="text" id="busca-texto" maxlength="80" autocomplete="off" placeholder="Nome da música">
+        <button type="button" class="btn" id="btn-buscar">Buscar</button>
+      </div>
+      <p id="busca-aviso"></p>
+      <div class="lista" id="busca-resultados"></div>
+      <label for="link-youtube">Ou cole o link do YouTube</label>
+      <div class="linha-busca">
+        <input type="text" id="link-youtube" autocomplete="off" placeholder="youtube.com/watch?v=…">
+        <button type="button" class="btn sec" id="btn-usar-link">Usar link</button>
+      </div>
+      <div class="lista" id="link-previa"></div>
+    </div>
+
+    <div class="card">
+      <h2>Playlist da casa</h2>
+      <p>Escolha uma música da lista da casa.</p>
+      <div class="lista" id="catalogo-cliente"></div>
+    </div>
+
+    <div class="card">
+      <h2>Meus pedidos</h2>
+      <div class="lista" id="meus-pedidos"></div>
+    </div>
+  </section>
+
+  <!-- ============ TELÃO ============ -->
+  <section class="visao" id="visao-telao">
+    <div class="telao-grade">
+      <div>
+        <div class="player-caixa" id="player-caixa">
+          <div id="player-youtube"></div>
+          <div class="iniciar-telao" id="iniciar-telao-caixa">
+            <div class="tocando-agora">Telão PedeSom</div>
+            <p style="color:var(--suave);margin:0">Toque para começar. O navegador só libera o som depois desse toque.</p>
+            <button type="button" class="btn" id="btn-iniciar-telao">Iniciar telão</button>
+          </div>
+        </div>
+        <div class="card">
+          <p style="margin:0"><span class="selo" id="telao-selo">Aguardando</span></p>
+          <div class="tocando-agora" id="telao-tocando">Nada tocando agora</div>
+          <p id="telao-detalhe"></p>
+          <h3 style="margin-top:16px">Próximas na fila</h3>
+          <div class="fila-telao" id="telao-fila"></div>
+        </div>
+      </div>
+      <div class="card" style="text-align:center">
+        <h2>Peça sua música</h2>
+        <p>Aponte a câmera do celular para o QR.</p>
+        <div class="qr-caixa"><canvas id="qr-cliente-telao" width="260" height="260"></canvas></div>
+        <p id="link-cliente-telao" style="word-break:break-all"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DONO ============ -->
+  <section class="visao" id="visao-dono">
+    <div class="card" id="dono-login-caixa" hidden>
+      <h2>Entrada do dono</h2>
+      <p id="dono-login-texto">Entre com o e-mail e a senha do administrador.</p>
+      <label for="dono-email">E-mail</label>
+      <input type="email" id="dono-email" autocomplete="username" placeholder="seu@email.com">
+      <label for="dono-senha">Senha</label>
+      <input type="password" id="dono-senha" autocomplete="current-password" placeholder="Sua senha">
+      <button type="button" class="btn mt" id="btn-dono-entrar">Entrar</button>
+      <button type="button" class="btn sec mt" id="btn-dono-criar-admin" hidden>Criar primeiro administrador</button>
+      <p id="dono-login-erro" style="color:var(--vermelho);font-weight:700"></p>
+    </div>
+
+    <div id="dono-painel" hidden>
+      <div class="card">
+        <h2>Controle da festa</h2>
+        <p id="dono-quem"></p>
+        <div class="linha2">
+          <button type="button" class="btn perigo" id="btn-pausar">Pausar pedidos</button>
+          <button type="button" class="btn sec" id="btn-pular">Pular música</button>
+        </div>
+        <p>Pause durante o DJ ou o cantor. A fila continua guardada.</p>
+        <button type="button" class="btn sec mt" id="btn-dono-sair" hidden>Sair do dono</button>
+      </div>
+
+      <div class="card">
+        <h2>Aguardando pagamento</h2>
+        <div class="lista" id="dono-pagamentos"></div>
+      </div>
+
+      <div class="card">
+        <h2>Aguardando aprovação</h2>
+        <div class="lista" id="dono-aprovacoes"></div>
+      </div>
+
+      <div class="card">
+        <h2>Fila</h2>
+        <div class="lista" id="dono-fila"></div>
+        <button type="button" class="btn sec mt" id="btn-limpar">Limpar tocadas e recusadas</button>
+      </div>
+
+      <details class="card">
+        <summary>Configurações</summary>
+        <label for="cfg-nome">Nome do bar/festa</label>
+        <input type="text" id="cfg-nome" maxlength="60">
+        <label for="cfg-modo">Cobrança por música</label>
+        <select id="cfg-modo">
+          <option value="gratis">Grátis</option>
+          <option value="ficha">Ficha no caixa</option>
+          <option value="pix">Pix</option>
+        </select>
+        <label for="cfg-preco">Preço (digite com vírgula, ex.: 2,50)</label>
+        <input type="text" id="cfg-preco" inputmode="decimal" autocomplete="off" placeholder="2,00">
+        <label class="check"><input type="checkbox" id="cfg-aprovacao"> Aprovação obrigatória antes de entrar na fila</label>
+        <label for="cfg-duracao">Duração máxima da música (minutos)</label>
+        <input type="number" id="cfg-duracao" min="1" max="60" step="1">
+        <label for="cfg-termos">Termos bloqueados (um por linha)</label>
+        <textarea id="cfg-termos" placeholder="Ex.: nome que não pode tocar"></textarea>
+        <h3 style="margin-top:20px">Pix da casa</h3>
+        <p>Salve aqui no sistema. Nunca mande a chave pelo chat.</p>
+        <label for="cfg-pix-chave">Chave Pix</label>
+        <input type="text" id="cfg-pix-chave" maxlength="77" autocomplete="off">
+        <label for="cfg-pix-nome">Nome de quem recebe (até 25 letras)</label>
+        <input type="text" id="cfg-pix-nome" maxlength="25" autocomplete="off">
+        <label for="cfg-pix-cidade">Cidade (até 15 letras)</label>
+        <input type="text" id="cfg-pix-cidade" maxlength="15" autocomplete="off">
+        <h3 style="margin-top:20px">Busca no YouTube</h3>
+        <p>Chave da YouTube Data API restrita ao domínio do site. Sem ela, o cliente cola o link ou usa a playlist da casa.</p>
+        <label for="cfg-youtube-key">Chave da API do YouTube</label>
+        <input type="text" id="cfg-youtube-key" maxlength="100" autocomplete="off">
+        <button type="button" class="btn mt" id="btn-salvar-config">Salvar configurações</button>
+      </details>
+
+      <details class="card">
+        <summary>Playlist da casa</summary>
+        <p>Toca quando a fila de pedidos esvazia e aparece para o cliente escolher.</p>
+        <label for="catalogo-link">Link do YouTube</label>
+        <div class="linha-busca">
+          <input type="text" id="catalogo-link" autocomplete="off" placeholder="youtube.com/watch?v=…">
+          <button type="button" class="btn" id="btn-catalogo-add">Adicionar</button>
+        </div>
+        <div class="lista" id="catalogo-dono"></div>
+      </details>
+
+      <div class="card">
+        <h2>QR do cliente</h2>
+        <p>Mostre no telão ou imprima para as mesas.</p>
+        <div class="qr-caixa"><canvas id="qr-cliente-dono" width="260" height="260"></canvas></div>
+        <p id="link-cliente-dono" style="word-break:break-all;text-align:center"></p>
+        <div class="linha2">
+          <button type="button" class="btn sec" id="btn-copiar-link">Copiar link</button>
+          <button type="button" class="btn sec" id="btn-imprimir-qr">Imprimir QR</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="imprimir-qr">
+    <h1 id="imprimir-nome">PedeSom</h1>
+    <p>Peça sua música pelo celular</p>
+    <canvas id="qr-cliente-print" width="420" height="420"></canvas>
+    <p id="imprimir-link"></p>
+  </div>
+
+  <p class="rodape">PedeSom v1 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+"use strict";
+/* ============================================================
+   PedeSom v1 — Jukebox do Bar
+   ------------------------------------------------------------
+   COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
+   PedeSom (veja README-INSTALACAO.md). O firebaseConfig web
+   identifica o projeto, não é senha. NUNCA cole aqui token,
+   senha ou chave privada.
+   Sem config preenchida, o sistema abre em MODO TESTE LOCAL
+   (localStorage, um aparelho só) com aviso na tela.
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDyzP54uae47zeUW9JY5MENiZBIhJ28BMw",
+  authDomain: "junkbox-84855.firebaseapp.com",
+  projectId: "junkbox-84855",
+  storageBucket: "junkbox-84855.firebasestorage.app",
+  messagingSenderId: "701895891995",
+  appId: "1:701895891995:web:390a9a40537ab72251acbe"
+};
+const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
+const VERSAO = "1.0";
+
+/* ---------------- utilidades puras ---------------- */
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function semAcento(s){
+  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+}
+function normalizarTexto(s){
+  return semAcento(s).toLowerCase().replace(/\s+/g," ").trim();
+}
+/* Preço digitado com vírgula/ponto, sem máscara de centavos.
+   Aceita: 14,50 | 1.000,00 | 1.000 | 1000,5 | 2 | 2.50
+   Retorna centavos (inteiro) ou null se inválido. */
+function parsePrecoCentavos(texto){
+  if(texto == null) return null;
+  let t = String(texto).trim().replace(/^R\$\s*/i,"").replace(/\s/g,"");
+  if(!t) return null;
+  if(!/^[0-9.,]+$/.test(t)) return null;
+  let inteiro, fracao = "";
+  if(t.indexOf(",") >= 0){
+    const partes = t.split(",");
+    if(partes.length !== 2) return null;
+    inteiro = partes[0].replace(/\./g,"");
+    fracao = partes[1];
+    if(fracao.length > 2) return null;
+  }else if(t.indexOf(".") >= 0){
+    const partes = t.split(".");
+    const ultima = partes[partes.length-1];
+    if(partes.length === 2 && ultima.length <= 2){
+      inteiro = partes[0]; fracao = ultima; // 2.50 ou 2.5
+    }else{
+      inteiro = partes.join(""); // 1.000 ou 1.000.000 = milhar
+    }
+  }else{
+    inteiro = t;
+  }
+  if(!/^\d+$/.test(inteiro)) return null;
+  if(fracao && !/^\d+$/.test(fracao)) return null;
+  const centavos = parseInt(inteiro,10)*100 + (fracao ? parseInt((fracao+"00").slice(0,2),10) : 0);
+  if(centavos < 0 || centavos > 100000) return null; // teto R$ 1.000,00
+  return centavos;
+}
+function formatarPreco(centavos){
+  const v = (Number(centavos)||0)/100;
+  return "R$ " + v.toFixed(2).replace(".",",").replace(/\B(?=(\d{3})+(?!\d))/g,".");
+}
+function precoParaCampo(centavos){
+  return ((Number(centavos)||0)/100).toFixed(2).replace(".",",");
+}
+const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+function extrairVideoId(entrada){
+  if(!entrada) return null;
+  const t = String(entrada).trim();
+  if(VIDEO_ID_RE.test(t)) return t;
+  let url;
+  try{ url = new URL(t.indexOf("://") >= 0 ? t : "https://" + t); }
+  catch(e){ return null; }
+  const host = url.hostname.replace(/^www\.|^m\./,"");
+  if(host === "youtu.be"){
+    const id = url.pathname.split("/").filter(Boolean)[0] || "";
+    return VIDEO_ID_RE.test(id) ? id : null;
+  }
+  if(host === "youtube.com" || host === "music.youtube.com" || host === "youtube-nocookie.com"){
+    const v = url.searchParams.get("v");
+    if(v && VIDEO_ID_RE.test(v)) return v;
+    const partes = url.pathname.split("/").filter(Boolean);
+    if(partes.length >= 2 && ["shorts","live","embed","v"].indexOf(partes[0]) >= 0){
+      return VIDEO_ID_RE.test(partes[1]) ? partes[1] : null;
+    }
+  }
+  return null;
+}
+function parseDuracaoISO8601(iso){
+  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(String(iso||""));
+  if(!m) return 0;
+  return (parseInt(m[1]||0,10)*86400)+(parseInt(m[2]||0,10)*3600)+(parseInt(m[3]||0,10)*60)+parseInt(m[4]||0,10);
+}
+function formatarDuracao(seg){
+  seg = Number(seg)||0;
+  if(!seg) return "";
+  const m = Math.floor(seg/60), s = seg%60;
+  return m + ":" + String(s).padStart(2,"0");
+}
+function gerarCodigo(){
+  const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let c = "";
+  const arr = new Uint8Array(6);
+  (window.crypto || {}).getRandomValues ? crypto.getRandomValues(arr) : arr.forEach((_,i)=>arr[i]=Math.floor(Math.random()*256));
+  for(let i=0;i<6;i++) c += letras[arr[i] % letras.length];
+  return c;
+}
+function termoBloqueado(titulo, canal, termos){
+  const alvo = normalizarTexto((titulo||"") + " " + (canal||""));
+  return (termos||[]).some(function(t){
+    const nt = normalizarTexto(t);
+    return nt && alvo.indexOf(nt) >= 0;
+  });
+}
+
+/* ---------------- Pix (EMV / BR Code) ---------------- */
+function crc16CCITT(texto){
+  let crc = 0xFFFF;
+  for(let i=0;i<texto.length;i++){
+    crc ^= texto.charCodeAt(i) << 8;
+    for(let b=0;b<8;b++){
+      crc = (crc & 0x8000) ? ((crc<<1) ^ 0x1021) : (crc<<1);
+      crc &= 0xFFFF;
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4,"0");
+}
+function campoEMV(id, valor){
+  return id + String(valor.length).padStart(2,"0") + valor;
+}
+function limparPixTexto(s, max){
+  return semAcento(String(s||"")).toUpperCase().replace(/[^A-Z0-9 ]/g,"").replace(/\s+/g," ").trim().slice(0,max);
+}
+function pixPayload(opcoes){
+  const chave = String(opcoes.chave||"").trim();
+  const nome = limparPixTexto(opcoes.nome,25) || "RECEBEDOR";
+  const cidade = limparPixTexto(opcoes.cidade,15) || "BRASIL";
+  const centavos = Number(opcoes.centavos)||0;
+  const txid = String(opcoes.txid||"***").replace(/[^A-Za-z0-9]/g,"").slice(0,25) || "***";
+  const conta = campoEMV("00","BR.GOV.BCB.PIX") + campoEMV("01",chave);
+  let p = campoEMV("00","01")
+        + campoEMV("26",conta)
+        + campoEMV("52","0000")
+        + campoEMV("53","986");
+  if(centavos > 0) p += campoEMV("54",(centavos/100).toFixed(2));
+  p += campoEMV("58","BR")
+     + campoEMV("59",nome)
+     + campoEMV("60",cidade)
+     + campoEMV("62",campoEMV("05",txid))
+     + "6304";
+  return p + crc16CCITT(p);
+}
+
+/* ---------------- QR Code (byte mode, nível M, versões 1-10) ----------------
+   Implementação própria, sem biblioteca externa, para funcionar
+   offline no modo teste e sem depender de CDN. Tabelas ISO/IEC 18004. */
+const QR_M = [null,
+  {ec:10,g1:1,d1:16,g2:0,d2:0},{ec:16,g1:1,d1:28,g2:0,d2:0},
+  {ec:26,g1:1,d1:44,g2:0,d2:0},{ec:18,g1:2,d1:32,g2:0,d2:0},
+  {ec:24,g1:2,d1:43,g2:0,d2:0},{ec:16,g1:4,d1:27,g2:0,d2:0},
+  {ec:18,g1:4,d1:31,g2:0,d2:0},{ec:22,g1:2,d1:38,g2:2,d2:39},
+  {ec:22,g1:3,d1:36,g2:2,d2:37},{ec:26,g1:4,d1:43,g2:1,d2:44}
+];
+const QR_ALINHAMENTO = [null,[],[6,18],[6,22],[6,26],[6,30],[6,34],
+  [6,22,38],[6,24,42],[6,26,46],[6,28,50]];
+const QR_RESTO_BITS = [0,0,7,7,7,7,7,0,0,0,0];
+const GF_EXP = new Uint8Array(512), GF_LOG = new Uint8Array(256);
+(function(){
+  let x = 1;
+  for(let i=0;i<255;i++){ GF_EXP[i]=x; GF_LOG[x]=i; x <<= 1; if(x & 0x100) x ^= 0x11d; }
+  for(let i=255;i<512;i++) GF_EXP[i] = GF_EXP[i-255];
+})();
+function gfMul(a,b){ return (a && b) ? GF_EXP[GF_LOG[a]+GF_LOG[b]] : 0; }
+function rsDivisor(nEc){
+  // polinômio gerador (raízes alfa^0..alfa^(n-1)), coeficientes do
+  // maior grau para o menor, sem o termo líder
+  const resultado = new Array(nEc).fill(0);
+  resultado[nEc-1] = 1;
+  let raiz = 1;
+  for(let i=0;i<nEc;i++){
+    for(let j=0;j<resultado.length;j++){
+      resultado[j] = gfMul(resultado[j], raiz);
+      if(j+1 < resultado.length) resultado[j] ^= resultado[j+1];
+    }
+    raiz = gfMul(raiz, 0x02);
+  }
+  return resultado;
+}
+function rsResto(dados, nEc){
+  const divisor = rsDivisor(nEc);
+  const resto = new Array(nEc).fill(0);
+  for(const byte of dados){
+    const fator = byte ^ resto.shift();
+    resto.push(0);
+    for(let i=0;i<nEc;i++) resto[i] ^= gfMul(divisor[i], fator);
+  }
+  return resto;
+}
+function qrMatriz(texto){
+  const bytes = Array.from(new TextEncoder().encode(String(texto)));
+  let versao = 0, info = null;
+  for(let v=1; v<=10; v++){
+    const inf = QR_M[v];
+    const totalDados = inf.g1*inf.d1 + inf.g2*inf.d2;
+    const bitsCabecalho = 4 + (v >= 10 ? 16 : 8);
+    if(bitsCabecalho + bytes.length*8 <= totalDados*8){ versao = v; info = inf; break; }
+  }
+  if(!versao) return null;
+  const totalDados = info.g1*info.d1 + info.g2*info.d2;
+  const bits = [];
+  const por = function(valor, n){ for(let i=n-1;i>=0;i--) bits.push((valor>>i)&1); };
+  por(0x4,4); por(bytes.length, versao >= 10 ? 16 : 8);
+  bytes.forEach(b=>por(b,8));
+  const capacidade = totalDados*8;
+  for(let i=0;i<4 && bits.length<capacidade;i++) bits.push(0);
+  while(bits.length % 8) bits.push(0);
+  const dados = [];
+  for(let i=0;i<bits.length;i+=8){
+    let b=0; for(let j=0;j<8;j++) b=(b<<1)|bits[i+j];
+    dados.push(b);
+  }
+  const enchimento = [0xEC,0x11];
+  for(let i=0; dados.length<totalDados; i++) dados.push(enchimento[i%2]);
+  // blocos + correção de erro
+  const blocos = [], ecs = [];
+  let pos = 0;
+  const tamanhos = [];
+  for(let i=0;i<info.g1;i++) tamanhos.push(info.d1);
+  for(let i=0;i<info.g2;i++) tamanhos.push(info.d2);
+  tamanhos.forEach(function(tam){
+    const bloco = dados.slice(pos,pos+tam); pos += tam;
+    blocos.push(bloco);
+    ecs.push(rsResto(bloco, info.ec));
+  });
+  const finais = [];
+  const maxTam = Math.max.apply(null,tamanhos);
+  for(let i=0;i<maxTam;i++) blocos.forEach(b=>{ if(i<b.length) finais.push(b[i]); });
+  for(let i=0;i<info.ec;i++) ecs.forEach(b=>finais.push(b[i]));
+  const bitsFinais = [];
+  finais.forEach(b=>{ for(let i=7;i>=0;i--) bitsFinais.push((b>>i)&1); });
+  for(let i=0;i<QR_RESTO_BITS[versao];i++) bitsFinais.push(0);
+  return qrDesenharMatriz(versao, bitsFinais);
+}
+function qrDesenharMatriz(versao, bitsFinais){
+  const tam = versao*4 + 17;
+  const m = [], reservado = [];
+  for(let y=0;y<tam;y++){ m.push(new Array(tam).fill(0)); reservado.push(new Array(tam).fill(false)); }
+  const por = function(x,y,v){ if(x>=0&&x<tam&&y>=0&&y<tam){ m[y][x]=v; reservado[y][x]=true; } };
+  const localizador = function(cx,cy){
+    for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){
+      const d = Math.max(Math.abs(dx),Math.abs(dy));
+      por(cx+dx,cy+dy,(d!==2 && d!==4)?1:0);
+    }
+  };
+  localizador(3,3); localizador(tam-4,3); localizador(3,tam-4);
+  for(let i=8;i<tam-8;i++){ por(i,6,i%2===0?1:0); por(6,i,i%2===0?1:0); }
+  const centros = QR_ALINHAMENTO[versao];
+  centros.forEach(function(cy){ centros.forEach(function(cx){
+    const canto = (cx<9&&cy<9)||(cx>tam-10&&cy<9)||(cx<9&&cy>tam-10);
+    if(canto) return;
+    for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++)
+      por(cx+dx,cy+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1?1:0);
+  });});
+  // reserva formato + módulo escuro
+  for(let i=0;i<9;i++){ reservado[8][i]=true; reservado[i][8]=true; }
+  for(let i=0;i<8;i++){ reservado[8][tam-1-i]=true; reservado[tam-1-i][8]=true; }
+  por(8,tam-8,1);
+  if(versao >= 7){
+    for(let i=0;i<6;i++) for(let j=0;j<3;j++){
+      reservado[i][tam-11+j]=true; reservado[tam-11+j][i]=true;
+    }
+  }
+  // dados em zigue-zague
+  let idx = 0;
+  for(let direita=tam-1; direita>=1; direita-=2){
+    if(direita === 6) direita = 5;
+    for(let vert=0; vert<tam; vert++){
+      for(let j=0;j<2;j++){
+        const x = direita-j;
+        const paraCima = ((direita+1)&2)===0;
+        const y = paraCima ? tam-1-vert : vert;
+        if(!reservado[y][x]){
+          m[y][x] = idx < bitsFinais.length ? bitsFinais[idx++] : 0;
+          reservado[y][x] = "dado";
+        }
+      }
+    }
+  }
+  // máscara: testa as 8 e fica com a de menor penalidade
+  let melhor = null, melhorPen = Infinity;
+  for(let mascara=0; mascara<8; mascara++){
+    const copia = m.map(l=>l.slice());
+    for(let y=0;y<tam;y++) for(let x=0;x<tam;x++){
+      if(reservado[y][x] !== "dado") continue;
+      let inverter = false;
+      switch(mascara){
+        case 0: inverter = (x+y)%2===0; break;
+        case 1: inverter = y%2===0; break;
+        case 2: inverter = x%3===0; break;
+        case 3: inverter = (x+y)%3===0; break;
+        case 4: inverter = (Math.floor(y/2)+Math.floor(x/3))%2===0; break;
+        case 5: inverter = ((x*y)%2+(x*y)%3)===0; break;
+        case 6: inverter = (((x*y)%2+(x*y)%3)%2)===0; break;
+        case 7: inverter = (((x+y)%2+(x*y)%3)%2)===0; break;
+      }
+      if(inverter) copia[y][x] ^= 1;
+    }
+    qrFormato(copia, tam, mascara);
+    if(versao >= 7) qrVersaoInfo(copia, tam, versao);
+    const pen = qrPenalidade(copia, tam);
+    if(pen < melhorPen){ melhorPen = pen; melhor = copia; }
+  }
+  return melhor;
+}
+function qrFormato(m, tam, mascara){
+  const dados = (0<<3) | mascara; // nível M = 00
+  let resto = dados;
+  for(let i=0;i<10;i++) resto = (resto<<1) ^ ((resto>>>9) * 0x537);
+  const bits = ((dados<<10) | (resto & 0x3FF)) ^ 0x5412;
+  const bit = function(i){ return (bits>>i)&1; };
+  // primeira cópia: desce a coluna 8 e volta pela linha 8 (m[y][x])
+  for(let i=0;i<=5;i++) m[i][8] = bit(i);
+  m[7][8] = bit(6); m[8][8] = bit(7); m[8][7] = bit(8);
+  for(let i=9;i<15;i++) m[8][14-i] = bit(i);
+  // segunda cópia: linha 8 à direita e coluna 8 embaixo
+  for(let i=0;i<8;i++) m[8][tam-1-i] = bit(i);
+  for(let i=8;i<15;i++) m[tam-15+i][8] = bit(i);
+  m[tam-8][8] = 1; // módulo escuro
+}
+function qrVersaoInfo(m, tam, versao){
+  let resto = versao;
+  for(let i=0;i<12;i++) resto = (resto<<1) ^ ((resto>>>11) * 0x1F25);
+  const bits = (versao<<12) | (resto & 0xFFF);
+  for(let i=0;i<18;i++){
+    const b = (bits>>i)&1;
+    m[Math.floor(i/3)][tam-11+(i%3)] = b;
+    m[tam-11+(i%3)][Math.floor(i/3)] = b;
+  }
+}
+function qrPenalidade(m, tam){
+  let pen = 0;
+  const linha = function(get){
+    let cor = get(0), corrida = 1;
+    for(let i=1;i<tam;i++){
+      if(get(i)===cor) corrida++;
+      else{ if(corrida>=5) pen += corrida-2; cor=get(i); corrida=1; }
+    }
+    if(corrida>=5) pen += corrida-2;
+  };
+  for(let y=0;y<tam;y++) linha(x=>m[y][x]);
+  for(let x=0;x<tam;x++) linha(y=>m[y][x]);
+  for(let y=0;y<tam-1;y++) for(let x=0;x<tam-1;x++){
+    const c=m[y][x];
+    if(c===m[y][x+1]&&c===m[y+1][x]&&c===m[y+1][x+1]) pen+=3;
+  }
+  const padrao1=[1,0,1,1,1,0,1,0,0,0,0], padrao2=[0,0,0,0,1,0,1,1,1,0,1];
+  const confere = function(get){
+    for(let i=0;i+11<=tam;i++){
+      let a=true,b=true;
+      for(let j=0;j<11;j++){ if(get(i+j)!==padrao1[j])a=false; if(get(i+j)!==padrao2[j])b=false; }
+      if(a||b) pen+=40;
+    }
+  };
+  for(let y=0;y<tam;y++) confere(x=>m[y][x]);
+  for(let x=0;x<tam;x++) confere(y=>m[y][x]);
+  let escuros=0;
+  m.forEach(l=>l.forEach(v=>escuros+=v));
+  const pct = escuros*100/(tam*tam);
+  pen += Math.floor(Math.abs(pct-50)/5)*10;
+  return pen;
+}
+function desenharQR(canvas, texto){
+  if(!canvas) return false;
+  const matriz = qrMatriz(texto);
+  const ctx = canvas.getContext("2d");
+  const lado = canvas.width;
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0,0,lado,lado);
+  if(!matriz){
+    ctx.fillStyle = "#000"; ctx.font = "16px sans-serif"; ctx.textAlign="center";
+    ctx.fillText("QR grande demais", lado/2, lado/2);
+    return false;
+  }
+  const n = matriz.length, margem = 4;
+  const cel = lado/(n+margem*2);
+  ctx.fillStyle = "#000000";
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+    if(matriz[y][x]) ctx.fillRect(Math.floor((x+margem)*cel),Math.floor((y+margem)*cel),Math.ceil(cel),Math.ceil(cel));
+  }
+  return true;
+}
+
+/* ---------------- estado e configuração padrão ---------------- */
+const CONFIG_PADRAO = {
+  barId: BAR_ID,
+  nomeBar: "VIP Conveniência",
+  modo: "gratis",               // Jackson define o modo da estreia depois
+  precoCentavos: 200,
+  aprovacaoObrigatoria: true,   // ligado por padrão: dono aprova antes da fila
+  pedidosPausados: false,
+  duracaoMaxSeg: 420,
+  termosBloqueados: [],
+  pixChave: "", pixNome: "", pixCidade: "",
+  youtubeApiKey: ""
+};
+const STATUS_TEXTO = {
+  aguardando_pagamento: "Aguardando pagamento",
+  aguardando_aprovacao: "Aguardando aprovação do dono",
+  aprovado: "Na fila",
+  tocando: "Tocando agora",
+  tocada: "Já tocou",
+  recusado: "Recusada pelo dono",
+  cancelado: "Cancelado por você",
+  erro: "Não deu para tocar"
+};
+const STATUS_ATIVOS = ["aguardando_pagamento","aguardando_aprovacao","aprovado","tocando"];
+let estado = {
+  pronto: false,
+  modoLocal: true,
+  config: Object.assign({}, CONFIG_PADRAO),
+  configExiste: false,
+  catalogo: [],
+  pedidos: [],        // visíveis para esta visão (dono: todos; cliente: fila pública + próprios)
+  clienteUid: "",
+  usuario: null,      // {uid,email,anonimo}
+  ehAdmin: false,
+  bootstrapInstalado: null // null = ainda não sabe (firebase)
+};
+let loja = null; // implementação local ou firebase
+
+function $(id){ return document.getElementById(id); }
+let toastTimer = null;
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("mostra");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove("mostra"), 4200);
+}
+function erroSimples(e){
+  const cod = (e && e.code) || "";
+  if(cod.indexOf("permission-denied") >= 0) return "O banco recusou. Confira se as regras foram publicadas e se você entrou com a conta certa.";
+  if(cod.indexOf("auth/invalid-credential") >= 0 || cod.indexOf("auth/wrong-password") >= 0 || cod.indexOf("auth/user-not-found") >= 0)
+    return "E-mail ou senha não conferem. Confira e tente de novo.";
+  if(cod.indexOf("auth/email-already-in-use") >= 0) return "Este e-mail já tem conta. Use Entrar.";
+  if(cod.indexOf("auth/weak-password") >= 0) return "Senha fraca. Use pelo menos 6 caracteres, melhor uma frase longa.";
+  if(cod.indexOf("auth/network") >= 0 || cod.indexOf("unavailable") >= 0) return "Sem internet agora. Confira a conexão e tente de novo.";
+  if(cod.indexOf("auth/too-many-requests") >= 0) return "Muitas tentativas. Espere um pouco e tente de novo.";
+  return "Não deu certo agora. Tente de novo em instantes.";
+}
+function linkCliente(){
+  return location.href.split("#")[0].split("?")[0];
+}
+function ordenarPedidos(lista){
+  return lista.slice().sort(function(a,b){
+    return (a.criadoEmMs||0) - (b.criadoEmMs||0) || String(a.id).localeCompare(String(b.id));
+  });
+}
+function filaAprovada(){
+  return ordenarPedidos(estado.pedidos.filter(p=>p.status==="aprovado"));
+}
+function pedidoTocando(){
+  return estado.pedidos.find(p=>p.status==="tocando") || null;
+}
+
+/* ---------------- loja local (modo teste) ---------------- */
+const CHAVE_LOCAL = "pedesom_v1_local";
+function criarLojaLocal(){
+  let dados;
+  try{ dados = JSON.parse(localStorage.getItem(CHAVE_LOCAL) || "null"); }catch(e){ dados = null; }
+  if(!dados || typeof dados !== "object"){
+    dados = {
+      config: Object.assign({}, CONFIG_PADRAO),
+      catalogo: [],
+      pedidos: [],
+      clienteUid: "local-" + gerarCodigo().toLowerCase()
+    };
+  }
+  const salvar = function(){ localStorage.setItem(CHAVE_LOCAL, JSON.stringify(dados)); };
+  const publicar = function(){
+    estado.config = Object.assign({}, CONFIG_PADRAO, dados.config);
+    estado.configExiste = true;
+    estado.catalogo = dados.catalogo.slice().sort((a,b)=>(a.ordem||0)-(b.ordem||0));
+    estado.pedidos = dados.pedidos.slice();
+    estado.clienteUid = dados.clienteUid;
+    estado.ehAdmin = true; // modo teste: dono liberado só neste aparelho
+    estado.pronto = true;
+    renderizarTudo();
+  };
+  return {
+    iniciar: function(){ salvar(); publicar(); },
+    criarPedido: async function(p){
+      p.id = "p" + Date.now().toString(36) + gerarCodigo().toLowerCase();
+      p.criadoEmMs = Date.now(); p.atualizadoEmMs = Date.now();
+      dados.pedidos.push(p); salvar(); publicar();
+      return p.id;
+    },
+    atualizarPedido: async function(id, patch){
+      const p = dados.pedidos.find(x=>x.id===id);
+      if(!p) throw new Error("Pedido não encontrado");
+      const limpo = Object.assign({}, patch);
+      if(limpo._pagou){ limpo.pagoEmMs = Date.now(); delete limpo._pagou; }
+      if(limpo.status === "aprovado") limpo.aprovadoEmMs = Date.now();
+      Object.assign(p, limpo, {atualizadoEmMs: Date.now()});
+      salvar(); publicar();
+    },
+    excluirPedidos: async function(ids){
+      dados.pedidos = dados.pedidos.filter(p=>ids.indexOf(p.id)<0);
+      salvar(); publicar();
+    },
+    salvarConfig: async function(cfg){
+      dados.config = Object.assign({}, dados.config, cfg);
+      salvar(); publicar();
+    },
+    adicionarCatalogo: async function(item){
+      item.id = "c" + Date.now().toString(36) + gerarCodigo().toLowerCase();
+      item.ordem = dados.catalogo.length + 1;
+      dados.catalogo.push(item); salvar(); publicar();
+    },
+    excluirCatalogo: async function(id){
+      dados.catalogo = dados.catalogo.filter(c=>c.id!==id);
+      salvar(); publicar();
+    }
+  };
+}
+
+/* ---------------- loja Firebase (sincroniza aparelhos) ---------------- */
+async function criarLojaFirebase(){
+  const base = "https://www.gstatic.com/firebasejs/10.14.1/";
+  const appMod = await import(base + "firebase-app.js");
+  const authMod = await import(base + "firebase-auth.js");
+  const fsMod = await import(base + "firebase-firestore.js");
+  const app = appMod.initializeApp(FIREBASE_CONFIG);
+  const auth = authMod.getAuth(app);
+  const db = fsMod.getFirestore(app);
+  const F = fsMod;
+  let pararListeners = [];
+  let uidAtual = "";
+
+  const ms = function(v){
+    if(!v) return 0;
+    if(typeof v.toMillis === "function") return v.toMillis();
+    return Number(v) || 0;
+  };
+  const mapaPedido = function(doc){
+    const d = doc.data();
+    return Object.assign({}, d, {
+      id: doc.id,
+      criadoEmMs: ms(d.criadoEm),
+      atualizadoEmMs: ms(d.atualizadoEm)
+    });
+  };
+  function ligarListeners(){
+    pararListeners.forEach(fn=>{ try{fn();}catch(e){} });
+    pararListeners = [];
+    // configuração pública: 1 documento
+    pararListeners.push(F.onSnapshot(F.doc(db,"config","publico"), function(snap){
+      if(snap.exists()){
+        estado.config = Object.assign({}, CONFIG_PADRAO, snap.data());
+        estado.configExiste = true;
+      }else{
+        estado.configExiste = false;
+      }
+      estado.pronto = true;
+      renderizarTudo();
+    }, function(){ toast("Não consegui ler a configuração. Confira internet e regras publicadas."); }));
+    // bootstrap: só para saber se já existe administrador
+    pararListeners.push(F.onSnapshot(F.doc(db,"config","bootstrap"), function(snap){
+      estado.bootstrapInstalado = snap.exists() && snap.data().instalado === true;
+      renderizarDono();
+    }, function(){ estado.bootstrapInstalado = null; }));
+    // catálogo público ativo, limitado
+    pararListeners.push(F.onSnapshot(
+      F.query(F.collection(db,"catalogo"), F.where("ativo","==",true), F.limit(100)),
+      function(snap){
+        estado.catalogo = snap.docs.map(d=>Object.assign({id:d.id}, d.data()))
+          .sort((a,b)=>(a.ordem||0)-(b.ordem||0));
+        renderizarCatalogo();
+      }, function(){}));
+    ligarPedidos();
+  }
+  function ligarPedidos(){
+    // fila pública (aprovado/tocando) + próprios; dono lê todos
+    const partes = { publica: [], proprios: [], todos: null };
+    const juntar = function(){
+      if(partes.todos){ estado.pedidos = partes.todos; }
+      else{
+        const mapa = {};
+        partes.publica.concat(partes.proprios).forEach(p=>mapa[p.id]=p);
+        estado.pedidos = Object.values(mapa);
+      }
+      renderizarPedidos();
+      telaoAoMudarFila();
+    };
+    pararListeners.push(F.onSnapshot(
+      F.query(F.collection(db,"pedidos"), F.where("status","in",["aprovado","tocando"]), F.limit(50)),
+      function(snap){ partes.publica = snap.docs.map(mapaPedido); juntar(); }, function(){}));
+    if(uidAtual){
+      pararListeners.push(F.onSnapshot(
+        F.query(F.collection(db,"pedidos"), F.where("clienteUid","==",uidAtual), F.limit(50)),
+        function(snap){ partes.proprios = snap.docs.map(mapaPedido); juntar(); }, function(){}));
+    }
+    if(estado.ehAdmin){
+      pararListeners.push(F.onSnapshot(
+        F.query(F.collection(db,"pedidos"), F.orderBy("criadoEm","desc"), F.limit(200)),
+        function(snap){ partes.todos = snap.docs.map(mapaPedido); juntar(); }, function(){}));
+    }
+  }
+  async function conferirAdmin(uid){
+    if(!uid) return false;
+    try{
+      const snap = await F.getDoc(F.doc(db,"admins",uid));
+      return snap.exists() && snap.data().ativo === true;
+    }catch(e){ return false; }
+  }
+
+  return {
+    iniciar: function(){
+      authMod.onAuthStateChanged(auth, async function(user){
+        estado.usuario = user ? {uid:user.uid, email:user.email||"", anonimo:!!user.isAnonymous} : null;
+        uidAtual = user ? user.uid : "";
+        estado.clienteUid = uidAtual;
+        estado.ehAdmin = user && !user.isAnonymous ? await conferirAdmin(user.uid) : false;
+        ligarListeners();
+        renderizarTudo();
+      });
+    },
+    garantirAnonimo: async function(){
+      if(!auth.currentUser) await authMod.signInAnonymously(auth);
+    },
+    entrarDono: async function(email, senha){
+      const cred = await authMod.signInWithEmailAndPassword(auth, email, senha);
+      const admin = await conferirAdmin(cred.user.uid);
+      if(!admin){
+        await authMod.signOut(auth);
+        throw new Error("Esta conta não é administradora do PedeSom.");
+      }
+    },
+    criarPrimeiroAdmin: async function(email, senha){
+      let cred;
+      try{ cred = await authMod.createUserWithEmailAndPassword(auth, email, senha); }
+      catch(e){
+        if(e.code === "auth/email-already-in-use"){
+          cred = await authMod.signInWithEmailAndPassword(auth, email, senha);
+        }else throw e;
+      }
+      const uid = cred.user.uid;
+      // transação: se outra pessoa instalar ao mesmo tempo, esta falha
+      // em vez de criar um segundo administrador escondido
+      await F.runTransaction(db, async function(tx){
+        const boot = await tx.get(F.doc(db,"config","bootstrap"));
+        if(boot.exists() && boot.data().instalado === true)
+          throw new Error("O primeiro administrador já foi criado. Use Entrar.");
+        tx.set(F.doc(db,"admins",uid), {
+          barId: BAR_ID, email: email, papel: "admin", ativo: true,
+          criadoEm: F.serverTimestamp()
+        });
+        tx.set(F.doc(db,"config","bootstrap"), {
+          barId: BAR_ID, instalado: true, adminUid: uid,
+          criadoEm: F.serverTimestamp()
+        });
+      });
+      estado.ehAdmin = true;
+      // configuração inicial (agora já é admin)
+      const cfgSnap = await F.getDoc(F.doc(db,"config","publico"));
+      if(!cfgSnap.exists()){
+        await F.setDoc(F.doc(db,"config","publico"),
+          Object.assign({}, CONFIG_PADRAO, {atualizadoEm: F.serverTimestamp()}));
+        await F.setDoc(F.doc(db,"config","privado"), {
+          barId: BAR_ID, emailDono: email, atualizadoEm: F.serverTimestamp()
+        });
+      }
+      ligarListeners();
+    },
+    sairDono: async function(){
+      await authMod.signOut(auth);
+      await authMod.signInAnonymously(auth);
+    },
+    criarPedido: async function(p){
+      await this.garantirAnonimo();
+      const agora = F.serverTimestamp();
+      const doc = Object.assign({}, p, {
+        clienteUid: auth.currentUser.uid,
+        criadoEm: agora, atualizadoEm: agora,
+        pagoEm: null,
+        aprovadoEm: p.status === "aprovado" ? agora : null
+      });
+      delete doc.id; delete doc.criadoEmMs; delete doc.atualizadoEmMs;
+      const ref = await F.addDoc(F.collection(db,"pedidos"), doc);
+      return ref.id;
+    },
+    atualizarPedido: async function(id, patch){
+      const dados = Object.assign({}, patch, {atualizadoEm: F.serverTimestamp()});
+      if(patch.status === "aprovado") dados.aprovadoEm = F.serverTimestamp();
+      if(patch._pagou){ dados.pagoEm = F.serverTimestamp(); delete dados._pagou; }
+      delete dados.criadoEmMs; delete dados.atualizadoEmMs;
+      await F.updateDoc(F.doc(db,"pedidos",id), dados);
+    },
+    excluirPedidos: async function(ids){
+      const lote = F.writeBatch(db);
+      ids.forEach(id=>lote.delete(F.doc(db,"pedidos",id)));
+      await lote.commit();
+    },
+    salvarConfig: async function(cfg){
+      await F.setDoc(F.doc(db,"config","publico"),
+        Object.assign({}, estado.config, cfg, {barId: BAR_ID, atualizadoEm: F.serverTimestamp()}),
+        {merge:false});
+    },
+    adicionarCatalogo: async function(item){
+      await F.addDoc(F.collection(db,"catalogo"), Object.assign({}, item, {
+        barId: BAR_ID, ativo: true, ordem: estado.catalogo.length + 1,
+        criadoEm: F.serverTimestamp(), atualizadoEm: F.serverTimestamp()
+      }));
+    },
+    excluirCatalogo: async function(id){
+      await F.deleteDoc(F.doc(db,"catalogo",id));
+    }
+  };
+}
+
+/* ---------------- renderização ---------------- */
+let visaoAtual = "cliente";
+let resultadosBusca = [];
+let previaLink = null;
+
+function trocarVisao(nome){
+  visaoAtual = nome;
+  ["cliente","telao","dono"].forEach(function(v){
+    $("visao-"+v).classList.toggle("ativa", v===nome);
+    $("nav-"+v).classList.toggle("ativo", v===nome);
+  });
+  $("wrap").classList.toggle("largo", nome==="telao");
+  if(nome==="telao") desenharQRs();
+  window.scrollTo(0,0);
+}
+function textoModo(){
+  const c = estado.config;
+  if(c.modo === "gratis") return "Pedidos grátis";
+  if(c.modo === "ficha") return "Ficha no caixa: " + formatarPreco(c.precoCentavos) + " por música";
+  return "Pix: " + formatarPreco(c.precoCentavos) + " por música";
+}
+function renderizarTudo(){
+  $("aviso-modo").hidden = !estado.modoLocal;
+  $("nome-bar-topo").textContent = estado.config.nomeBar || "PedeSom";
+  document.title = "PedeSom — " + (estado.config.nomeBar || "Jukebox do Bar");
+  $("selo-modo").textContent = estado.configExiste || estado.modoLocal ? textoModo() : "Aguardando o dono configurar";
+  $("texto-pausado").hidden = !estado.config.pedidosPausados;
+  $("busca-aviso").textContent = estado.config.youtubeApiKey
+    ? "Toque em Buscar. A busca só acontece quando você toca, para economizar a cota."
+    : "Busca desligada por enquanto: cole o link do YouTube ou escolha na playlist da casa.";
+  renderizarCatalogo();
+  renderizarPedidos();
+  renderizarDono();
+  desenharQRs();
+}
+function itemMusicaHTML(m, rotuloBotao, acao, extra){
+  const dur = m.duracaoSeg ? " • " + formatarDuracao(m.duracaoSeg) : "";
+  return '<div class="item">'
+    + '<img class="capa" alt="" loading="lazy" src="https://i.ytimg.com/vi/' + esc(m.videoId) + '/mqdefault.jpg" onerror="this.style.display=\'none\'">'
+    + '<div class="info"><div class="titulo">' + esc(m.titulo) + '</div>'
+    + '<div class="detalhe">' + esc(m.canal || "") + esc(dur) + (extra ? "<br>" + extra : "") + '</div></div>'
+    + '<div class="acoes"><button type="button" class="btn" data-acao="' + acao + '" data-id="' + esc(m.id || m.videoId) + '">' + esc(rotuloBotao) + '</button></div>'
+    + '</div>';
+}
+function renderizarCatalogo(){
+  const caixa = $("catalogo-cliente");
+  if(!estado.catalogo.length){
+    caixa.innerHTML = '<div class="estado-vazio">A casa ainda não cadastrou a playlist. Cole o link da sua música acima.</div>';
+  }else{
+    caixa.innerHTML = estado.catalogo.map(m=>itemMusicaHTML(m,"Pedir","pedir-catalogo")).join("");
+  }
+  const caixaDono = $("catalogo-dono");
+  if(caixaDono){
+    caixaDono.innerHTML = estado.catalogo.length
+      ? estado.catalogo.map(m=>itemMusicaHTML(m,"Excluir","excluir-catalogo")).join("")
+      : '<div class="estado-vazio">Nenhuma música cadastrada ainda.</div>';
+  }
+}
+function meusPedidos(){
+  return ordenarPedidos(estado.pedidos.filter(p=>p.clienteUid === estado.clienteUid));
+}
+function posicaoNaFila(pedido){
+  if(pedido.status === "tocando") return "Tocando agora no telão";
+  if(pedido.status !== "aprovado") return "";
+  const fila = filaAprovada();
+  const i = fila.findIndex(p=>p.id===pedido.id);
+  const tocando = pedidoTocando();
+  if(i < 0) return "";
+  return "Posição " + (i+1) + " da fila" + (tocando ? " (depois da que está tocando)" : "");
+}
+function renderizarPedidos(){
+  // cliente
+  const meus = meusPedidos().filter(p=>STATUS_ATIVOS.indexOf(p.status)>=0 || p.status==="tocada");
+  const caixa = $("meus-pedidos");
+  if(!meus.length){
+    caixa.innerHTML = '<div class="estado-vazio">Você ainda não pediu nenhuma música.</div>';
+  }else{
+    caixa.innerHTML = meus.map(function(p){
+      let extra = '<span class="status ' + esc(p.status) + '">' + esc(STATUS_TEXTO[p.status]||p.status) + '</span>';
+      const pos = posicaoNaFila(p);
+      if(pos) extra += "<br>" + esc(pos);
+      let botoes = "";
+      if(p.status==="aguardando_pagamento" || p.status==="aguardando_aprovacao"){
+        botoes = '<div class="acoes"><button type="button" class="btn sec" data-acao="cancelar-pedido" data-id="' + esc(p.id) + '">Cancelar</button></div>';
+      }
+      let pagamento = "";
+      if(p.status === "aguardando_pagamento" && p.modo === "pix"){
+        if(estado.config.pixChave){
+          pagamento = '<div style="width:100%"><p style="text-align:center">Pague o Pix e mostre o código no caixa:</p>'
+            + '<div class="codigo">' + esc(p.codigo) + '</div>'
+            + '<div class="qr-caixa"><canvas width="260" height="260" data-pix-qr="' + esc(p.id) + '"></canvas></div>'
+            + '<div class="copia-cola" id="pix-cola-' + esc(p.id) + '"></div>'
+            + '<button type="button" class="btn sec mt" data-acao="copiar-pix" data-id="' + esc(p.id) + '">Copiar Pix copia e cola</button></div>';
+        }else{
+          pagamento = '<p style="width:100%">Pix ainda não configurado pela casa. Fale com o caixa e mostre o código <b>' + esc(p.codigo) + '</b>.</p>';
+        }
+      }
+      if(p.status === "aguardando_pagamento" && p.modo === "ficha"){
+        pagamento = '<div style="width:100%"><p style="text-align:center">Compre a ficha no caixa e mostre este código:</p>'
+          + '<div class="codigo">' + esc(p.codigo) + '</div></div>';
+      }
+      return '<div class="item"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
+        + '<div class="detalhe">' + extra + '</div></div>' + botoes + pagamento + '</div>';
+    }).join("");
+    // QRs do Pix depois de montar o HTML
+    caixa.querySelectorAll("canvas[data-pix-qr]").forEach(function(canvas){
+      const p = meus.find(x=>x.id===canvas.getAttribute("data-pix-qr"));
+      if(!p) return;
+      const payload = pixPayload({
+        chave: estado.config.pixChave, nome: estado.config.pixNome,
+        cidade: estado.config.pixCidade, centavos: p.precoCentavos, txid: p.codigo
+      });
+      desenharQR(canvas, payload);
+      const cola = $("pix-cola-" + p.id);
+      if(cola) cola.textContent = payload;
+      canvas.setAttribute("data-payload", payload);
+    });
+  }
+  renderizarListasDono();
+  renderizarTelao();
+}
+function detalhePedidoDono(p){
+  const quem = [p.nome, p.mesa ? "mesa " + p.mesa : ""].filter(Boolean).join(" • ");
+  return esc(quem || "Sem nome") + " • código " + esc(p.codigo)
+    + (p.modo!=="gratis" ? " • " + esc(formatarPreco(p.precoCentavos)) : "");
+}
+function avisoDuplicada(p){
+  const outra = estado.pedidos.find(x=>x.id!==p.id && x.videoId===p.videoId && STATUS_ATIVOS.indexOf(x.status)>=0);
+  return outra ? '<br><b style="color:var(--vermelho)">Atenção: essa música já está na fila/pedidos.</b>' : "";
+}
+function renderizarListasDono(){
+  const pagamentos = ordenarPedidos(estado.pedidos.filter(p=>p.status==="aguardando_pagamento"));
+  $("dono-pagamentos").innerHTML = pagamentos.length ? pagamentos.map(function(p){
+    const rotulo = p.modo === "pix" ? "Pix recebido" : "Ficha recebida";
+    return '<div class="item"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
+      + '<div class="detalhe">' + detalhePedidoDono(p) + avisoDuplicada(p) + '</div></div>'
+      + '<div class="acoes"><button type="button" class="btn verde" data-acao="confirmar-pagamento" data-id="' + esc(p.id) + '">' + rotulo + '</button>'
+      + '<button type="button" class="btn perigo" data-acao="recusar-pedido" data-id="' + esc(p.id) + '">Recusar</button></div></div>';
+  }).join("") : '<div class="estado-vazio">Nenhum pagamento aguardando.</div>';
+
+  const aprovacoes = ordenarPedidos(estado.pedidos.filter(p=>p.status==="aguardando_aprovacao"));
+  $("dono-aprovacoes").innerHTML = aprovacoes.length ? aprovacoes.map(function(p){
+    return '<div class="item"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
+      + '<div class="detalhe">' + detalhePedidoDono(p) + avisoDuplicada(p) + '</div></div>'
+      + '<div class="acoes"><button type="button" class="btn verde" data-acao="aprovar-pedido" data-id="' + esc(p.id) + '">Aprovar</button>'
+      + '<button type="button" class="btn perigo" data-acao="recusar-pedido" data-id="' + esc(p.id) + '">Recusar</button></div></div>';
+  }).join("") : '<div class="estado-vazio">Nenhum pedido aguardando aprovação.</div>';
+
+  const tocando = pedidoTocando();
+  const fila = filaAprovada();
+  let htmlFila = "";
+  if(tocando){
+    htmlFila += '<div class="item"><div class="info"><div class="titulo">' + esc(tocando.titulo) + '</div>'
+      + '<div class="detalhe"><span class="status tocando">Tocando agora</span> • ' + detalhePedidoDono(tocando) + '</div></div></div>';
+  }
+  htmlFila += fila.map(function(p,i){
+    return '<div class="item"><div class="info"><div class="titulo">' + (i+1) + ". " + esc(p.titulo) + '</div>'
+      + '<div class="detalhe">' + detalhePedidoDono(p) + '</div></div>'
+      + '<div class="acoes"><button type="button" class="btn perigo" data-acao="recusar-pedido" data-id="' + esc(p.id) + '">Remover</button></div></div>';
+  }).join("");
+  $("dono-fila").innerHTML = htmlFila || '<div class="estado-vazio">Fila vazia. O telão toca a playlist da casa.</div>';
+  $("btn-pausar").textContent = estado.config.pedidosPausados ? "Liberar pedidos" : "Pausar pedidos";
+  $("btn-pausar").className = estado.config.pedidosPausados ? "btn verde" : "btn perigo";
+}
+function renderizarTelao(){
+  const tocando = pedidoTocando();
+  const fila = filaAprovada();
+  const atual = telaoAtual; // {videoId,titulo,canal,origemPedidoId} ou null
+  $("telao-selo").textContent = estado.config.pedidosPausados
+    ? "Pedidos pausados — atração no palco"
+    : (atual ? (atual.pedidoId ? "Pedido da fila" : "Playlist da casa") : "Aguardando");
+  $("telao-tocando").textContent = atual ? atual.titulo : (tocando ? tocando.titulo : "Nada tocando agora");
+  $("telao-detalhe").textContent = atual ? (atual.canal || "") : "";
+  const proximas = fila.slice(0,3);
+  $("telao-fila").innerHTML = proximas.length ? proximas.map(function(p,i){
+    return '<div class="item"><div class="info"><div class="titulo">' + (i+1) + ". " + esc(p.titulo) + '</div>'
+      + '<div class="detalhe">' + esc(p.nome ? "Pedido de " + p.nome : "Pedido da mesa") + '</div></div></div>';
+  }).join("") : '<div class="estado-vazio">Fila vazia — peça a próxima pelo QR.</div>';
+}
+function desenharQRs(){
+  const link = linkCliente();
+  desenharQR($("qr-cliente-telao"), link);
+  desenharQR($("qr-cliente-dono"), link);
+  desenharQR($("qr-cliente-print"), link);
+  $("link-cliente-telao").textContent = link;
+  $("link-cliente-dono").textContent = link;
+  $("imprimir-link").textContent = link;
+  $("imprimir-nome").textContent = estado.config.nomeBar || "PedeSom";
+}
+let configFormPreenchido = false;
+function renderizarDono(){
+  const painel = $("dono-painel"), login = $("dono-login-caixa");
+  if(estado.modoLocal){
+    login.hidden = true; painel.hidden = false;
+    $("dono-quem").textContent = "Modo teste local: controle liberado só neste aparelho, sem sincronizar.";
+    $("btn-dono-sair").hidden = true;
+  }else if(estado.ehAdmin){
+    login.hidden = true; painel.hidden = false;
+    $("dono-quem").textContent = "Administrador: " + (estado.usuario ? estado.usuario.email : "");
+    $("btn-dono-sair").hidden = false;
+  }else{
+    login.hidden = false; painel.hidden = true;
+    const semAdmin = estado.bootstrapInstalado === false;
+    $("btn-dono-criar-admin").hidden = !semAdmin;
+    $("btn-dono-entrar").hidden = semAdmin;
+    $("dono-login-texto").textContent = semAdmin
+      ? "Primeiro uso: crie a conta do primeiro administrador. Faça isso antes de divulgar o link."
+      : "Entre com o e-mail e a senha do administrador.";
+  }
+  if(!painel.hidden && !configFormPreenchido && estado.pronto){
+    preencherFormConfig();
+    configFormPreenchido = true;
+  }
+}
+function preencherFormConfig(){
+  const c = estado.config;
+  $("cfg-nome").value = c.nomeBar || "";
+  $("cfg-modo").value = c.modo || "gratis";
+  $("cfg-preco").value = precoParaCampo(c.precoCentavos);
+  $("cfg-aprovacao").checked = !!c.aprovacaoObrigatoria;
+  $("cfg-duracao").value = Math.round((c.duracaoMaxSeg||420)/60);
+  $("cfg-termos").value = (c.termosBloqueados||[]).join("\n");
+  $("cfg-pix-chave").value = c.pixChave || "";
+  $("cfg-pix-nome").value = c.pixNome || "";
+  $("cfg-pix-cidade").value = c.pixCidade || "";
+  $("cfg-youtube-key").value = c.youtubeApiKey || "";
+}
+
+/* ---------------- ações do cliente ---------------- */
+function validarPedido(musica){
+  const c = estado.config;
+  if(!estado.modoLocal && !estado.configExiste)
+    return "O dono ainda não terminou de configurar. Tente daqui a pouco.";
+  if(c.pedidosPausados)
+    return "Pedidos pausados agora — a atração está no palco. Já já libera.";
+  if(!VIDEO_ID_RE.test(musica.videoId || ""))
+    return "Esse link não parece um vídeo válido do YouTube.";
+  if(musica.duracaoSeg && c.duracaoMaxSeg && musica.duracaoSeg > c.duracaoMaxSeg)
+    return "Essa música passa do limite de " + Math.round(c.duracaoMaxSeg/60) + " minutos da casa.";
+  if(termoBloqueado(musica.titulo, musica.canal, c.termosBloqueados))
+    return "Essa música está bloqueada pela casa. Escolha outra.";
+  const duplicada = estado.pedidos.find(p=>p.videoId===musica.videoId && STATUS_ATIVOS.indexOf(p.status)>=0
+    && (estado.modoLocal || p.clienteUid===estado.clienteUid || p.status==="aprovado" || p.status==="tocando"));
+  if(duplicada) return "Essa música já está nos pedidos ou na fila.";
+  const meusAtivos = meusPedidos().filter(p=>STATUS_ATIVOS.indexOf(p.status)>=0);
+  if(meusAtivos.length >= 3) return "Você já tem 3 pedidos na fila. Espere um tocar.";
+  if(c.modo === "pix" && !c.pixChave)
+    return "Pix ainda não configurado pela casa. Fale com o caixa.";
+  return "";
+}
+async function pedirMusica(musica, origem){
+  const problema = validarPedido(musica);
+  if(problema){ toast(problema); return; }
+  const c = estado.config;
+  const statusInicial = c.modo === "gratis"
+    ? (c.aprovacaoObrigatoria ? "aguardando_aprovacao" : "aprovado")
+    : "aguardando_pagamento";
+  const pedido = {
+    barId: BAR_ID,
+    clienteUid: estado.clienteUid,
+    nome: $("cliente-nome").value.trim().slice(0,30),
+    mesa: $("cliente-mesa").value.trim().slice(0,10),
+    videoId: musica.videoId,
+    titulo: String(musica.titulo||"Vídeo do YouTube").slice(0,120),
+    canal: String(musica.canal||"").slice(0,80),
+    duracaoSeg: Math.min(3600, Math.max(0, Math.round(musica.duracaoSeg||0))),
+    origem: origem,
+    modo: c.modo,
+    precoCentavos: c.modo === "gratis" ? 0 : c.precoCentavos,
+    status: statusInicial,
+    codigo: gerarCodigo()
+  };
+  // preço snapshot: no modo grátis grava 0; regras conferem contra a config
+  try{
+    await loja.criarPedido(pedido);
+    if(statusInicial === "aguardando_pagamento")
+      toast(c.modo === "pix" ? "Pedido criado. Pague o Pix abaixo e mostre o código no caixa." : "Pedido criado. Compre a ficha no caixa e mostre o código.");
+    else if(statusInicial === "aguardando_aprovacao")
+      toast("Pedido enviado. Aguardando o dono aprovar.");
+    else
+      toast("Pedido na fila.");
+    $("meus-pedidos").scrollIntoView({behavior:"smooth", block:"start"});
+  }catch(e){ toast(erroSimples(e)); }
+}
+async function buscarYouTube(){
+  const termo = $("busca-texto").value.trim();
+  if(!termo){ toast("Digite o nome da música ou do artista."); return; }
+  if(!estado.config.youtubeApiKey){
+    toast("Busca desligada: cole o link do YouTube ou escolha na playlist da casa.");
+    return;
+  }
+  const btn = $("btn-buscar");
+  btn.disabled = true; btn.textContent = "Buscando…";
+  try{
+    const chave = encodeURIComponent(estado.config.youtubeApiKey);
+    const urlBusca = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video"
+      + "&videoEmbeddable=true&maxResults=10&q=" + encodeURIComponent(termo) + "&key=" + chave;
+    const resp = await fetch(urlBusca);
+    if(!resp.ok) throw new Error("busca");
+    const dados = await resp.json();
+    const ids = (dados.items||[]).map(i=>i.id && i.id.videoId).filter(Boolean);
+    if(!ids.length){ resultadosBusca = []; renderizarBusca(); toast("Nada encontrado. Tente outro nome."); return; }
+    const urlVideos = "https://www.googleapis.com/youtube/v3/videos?part=contentDetails,status&id="
+      + ids.join(",") + "&key=" + chave;
+    const resp2 = await fetch(urlVideos);
+    const detalhes = resp2.ok ? await resp2.json() : {items:[]};
+    const mapa = {};
+    (detalhes.items||[]).forEach(v=>mapa[v.id]=v);
+    resultadosBusca = (dados.items||[]).map(function(i){
+      const id = i.id.videoId;
+      const det = mapa[id] || {};
+      return {
+        videoId: id,
+        titulo: (i.snippet && i.snippet.title) || "Vídeo do YouTube",
+        canal: (i.snippet && i.snippet.channelTitle) || "",
+        duracaoSeg: parseDuracaoISO8601(det.contentDetails && det.contentDetails.duration),
+        incorporavel: !det.status || det.status.embeddable !== false
+      };
+    }).filter(m=>m.incorporavel);
+    renderizarBusca();
+    if(!resultadosBusca.length) toast("Nenhum resultado pode tocar no telão. Cole o link ou escolha da playlist.");
+  }catch(e){
+    toast("A busca falhou agora. Cole o link do YouTube ou escolha na playlist da casa.");
+  }finally{
+    btn.disabled = false; btn.textContent = "Buscar";
+  }
+}
+function renderizarBusca(){
+  const caixa = $("busca-resultados");
+  caixa.innerHTML = resultadosBusca.map(function(m){
+    const longa = m.duracaoSeg && estado.config.duracaoMaxSeg && m.duracaoSeg > estado.config.duracaoMaxSeg;
+    return itemMusicaHTML(m, longa ? "Longa demais" : "Pedir", "pedir-busca",
+      longa ? "Passa do limite de " + Math.round(estado.config.duracaoMaxSeg/60) + " min" : "");
+  }).join("");
+}
+async function usarLink(){
+  const id = extrairVideoId($("link-youtube").value);
+  if(!id){ toast("Link inválido. Cole o link completo do vídeo do YouTube."); previaLink = null; $("link-previa").innerHTML=""; return; }
+  previaLink = {videoId:id, titulo:"Vídeo do YouTube", canal:"", duracaoSeg:0};
+  renderizarPreviaLink();
+  try{
+    const resp = await fetch("https://www.youtube.com/oembed?url="
+      + encodeURIComponent("https://www.youtube.com/watch?v=" + id) + "&format=json");
+    if(resp.ok){
+      const dados = await resp.json();
+      previaLink.titulo = dados.title || previaLink.titulo;
+      previaLink.canal = dados.author_name || "";
+      renderizarPreviaLink();
+    }
+  }catch(e){ /* sem título, o dono confere na aprovação */ }
+}
+function renderizarPreviaLink(){
+  $("link-previa").innerHTML = previaLink ? itemMusicaHTML(previaLink,"Pedir","pedir-link") : "";
+}
+
+/* ---------------- ações do dono ---------------- */
+async function acaoPedido(id, patch, mensagem){
+  try{
+    await loja.atualizarPedido(id, patch);
+    if(mensagem) toast(mensagem);
+  }catch(e){ toast(erroSimples(e)); }
+}
+async function confirmarPagamento(id){
+  const destino = estado.config.aprovacaoObrigatoria ? "aguardando_aprovacao" : "aprovado";
+  await acaoPedido(id, {status: destino, _pagou: true},
+    destino === "aprovado" ? "Pagamento confirmado. Música na fila." : "Pagamento confirmado. Agora aprove a música.");
+}
+async function salvarConfiguracoes(){
+  const preco = parsePrecoCentavos($("cfg-preco").value);
+  if(preco === null){ toast("Preço inválido. Digite com vírgula, ex.: 2,50."); return; }
+  const modo = $("cfg-modo").value;
+  if(modo !== "gratis" && preco <= 0){ toast("Informe o preço por música, ex.: 2,00."); return; }
+  const duracaoMin = parseInt($("cfg-duracao").value,10);
+  if(!duracaoMin || duracaoMin < 1 || duracaoMin > 60){ toast("Duração máxima entre 1 e 60 minutos."); return; }
+  const termos = $("cfg-termos").value.split("\n").map(t=>t.trim()).filter(Boolean).slice(0,30)
+    .map(t=>t.slice(0,40));
+  const cfg = {
+    barId: BAR_ID,
+    nomeBar: $("cfg-nome").value.trim().slice(0,60) || "PedeSom",
+    modo: modo,
+    precoCentavos: preco,
+    aprovacaoObrigatoria: $("cfg-aprovacao").checked,
+    pedidosPausados: !!estado.config.pedidosPausados,
+    duracaoMaxSeg: duracaoMin*60,
+    termosBloqueados: termos,
+    pixChave: $("cfg-pix-chave").value.trim().slice(0,77),
+    pixNome: $("cfg-pix-nome").value.trim().slice(0,25),
+    pixCidade: $("cfg-pix-cidade").value.trim().slice(0,15),
+    youtubeApiKey: $("cfg-youtube-key").value.trim().slice(0,100)
+  };
+  if(modo === "pix" && !cfg.pixChave){ toast("Para cobrar por Pix, salve a chave Pix da casa."); return; }
+  try{
+    await loja.salvarConfig(cfg);
+    configFormPreenchido = false;
+    toast("Configurações salvas.");
+  }catch(e){ toast(erroSimples(e)); }
+}
+async function adicionarAoCatalogo(){
+  const id = extrairVideoId($("catalogo-link").value);
+  if(!id){ toast("Link inválido. Cole o link completo do vídeo."); return; }
+  if(estado.catalogo.some(c=>c.videoId===id)){ toast("Essa música já está na playlist da casa."); return; }
+  let titulo = "Vídeo do YouTube", canal = "";
+  try{
+    const resp = await fetch("https://www.youtube.com/oembed?url="
+      + encodeURIComponent("https://www.youtube.com/watch?v=" + id) + "&format=json");
+    if(resp.ok){ const d = await resp.json(); titulo = d.title || titulo; canal = d.author_name || ""; }
+  }catch(e){}
+  try{
+    await loja.adicionarCatalogo({videoId:id, titulo:String(titulo).slice(0,120), canal:String(canal).slice(0,80), duracaoSeg:0});
+    $("catalogo-link").value = "";
+    toast("Música adicionada à playlist da casa.");
+  }catch(e){ toast(erroSimples(e)); }
+}
+
+/* ---------------- telão (YouTube IFrame Player) ---------------- */
+let ytPlayer = null, ytPronto = false, telaoIniciado = false;
+let telaoAtual = null; // {videoId,titulo,canal,pedidoId|null}
+let indicePlaylistCasa = 0;
+let trocandoDeMusica = false;
+
+function carregarYouTubeAPI(){
+  return new Promise(function(resolve){
+    if(window.YT && window.YT.Player){ resolve(); return; }
+    const anterior = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function(){ if(anterior) anterior(); resolve(); };
+    const s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    s.onerror = function(){ toast("Sem internet para carregar o YouTube no telão."); };
+    document.head.appendChild(s);
+  });
+}
+async function iniciarTelao(){
+  telaoIniciado = true;
+  $("iniciar-telao-caixa").style.display = "none";
+  await carregarYouTubeAPI();
+  if(!window.YT || !window.YT.Player){
+    $("iniciar-telao-caixa").style.display = "flex";
+    telaoIniciado = false;
+    return;
+  }
+  ytPlayer = new YT.Player("player-youtube", {
+    width: "100%", height: "100%",
+    playerVars: {autoplay:1, controls:1, rel:0, playsinline:1},
+    events: {
+      onReady: function(){ ytPronto = true; telaoProxima(); },
+      onStateChange: function(ev){
+        if(ev.data === YT.PlayerState.ENDED) telaoTerminou(false);
+      },
+      onError: function(){ telaoTerminou(true); }
+    }
+  });
+}
+function telaoTocar(videoId, titulo, canal, pedidoId){
+  telaoAtual = {videoId:videoId, titulo:titulo, canal:canal||"", pedidoId:pedidoId||null};
+  renderizarTelao();
+  if(ytPronto && ytPlayer && ytPlayer.loadVideoById) ytPlayer.loadVideoById(videoId);
+}
+async function telaoProxima(){
+  if(!telaoIniciado || !ytPronto || trocandoDeMusica) return;
+  trocandoDeMusica = true;
+  try{
+    const tocando = pedidoTocando();
+    if(tocando){
+      if(!telaoAtual || telaoAtual.pedidoId !== tocando.id)
+        telaoTocar(tocando.videoId, tocando.titulo, tocando.canal, tocando.id);
+      return;
+    }
+    const fila = filaAprovada();
+    if(fila.length){
+      const proxima = fila[0];
+      if(estado.modoLocal || estado.ehAdmin){
+        await loja.atualizarPedido(proxima.id, {status:"tocando"});
+      }
+      telaoTocar(proxima.videoId, proxima.titulo, proxima.canal, proxima.id);
+      return;
+    }
+    // fila vazia: playlist da casa
+    if(estado.catalogo.length){
+      const item = estado.catalogo[indicePlaylistCasa % estado.catalogo.length];
+      indicePlaylistCasa++;
+      telaoTocar(item.videoId, item.titulo, item.canal, null);
+      return;
+    }
+    telaoAtual = null;
+    renderizarTelao();
+  }catch(e){
+    toast("O telão não conseguiu avançar. Confira se ele entrou como dono.");
+  }finally{
+    trocandoDeMusica = false;
+  }
+}
+async function telaoTerminou(comErro){
+  const atual = telaoAtual;
+  telaoAtual = null;
+  if(atual && atual.pedidoId && (estado.modoLocal || estado.ehAdmin)){
+    try{
+      await loja.atualizarPedido(atual.pedidoId, {status: comErro ? "erro" : "tocada"});
+    }catch(e){}
+    if(comErro) toast("Um vídeo não pôde tocar no telão e foi pulado.");
+  }
+  telaoProxima();
+}
+function telaoAoMudarFila(){
+  if(!telaoIniciado || !ytPronto) { renderizarTelao(); return; }
+  const tocando = pedidoTocando();
+  // dono pulou: o pedido que tocava aqui não está mais como tocando
+  if(telaoAtual && telaoAtual.pedidoId && (!tocando || tocando.id !== telaoAtual.pedidoId)){
+    const aindaAtivo = estado.pedidos.find(p=>p.id===telaoAtual.pedidoId && p.status==="tocando");
+    if(!aindaAtivo){
+      telaoAtual = null;
+      telaoProxima();
+      return;
+    }
+  }
+  if(!telaoAtual) telaoProxima();
+  renderizarTelao();
+}
+async function pularMusica(){
+  const tocando = pedidoTocando();
+  if(tocando){
+    await acaoPedido(tocando.id, {status:"tocada"}, "Música pulada.");
+    if(telaoAtual && telaoAtual.pedidoId === tocando.id){
+      telaoAtual = null;
+      telaoProxima();
+    }
+  }else if(telaoAtual && !telaoAtual.pedidoId){
+    telaoAtual = null;
+    telaoProxima();
+    toast("Música da casa pulada no telão.");
+  }else{
+    toast("Nada tocando para pular.");
+  }
+}
+
+/* ---------------- eventos ---------------- */
+document.addEventListener("click", async function(ev){
+  const btn = ev.target.closest("[data-acao]");
+  if(!btn) return;
+  const acao = btn.getAttribute("data-acao");
+  const id = btn.getAttribute("data-id");
+  if(acao === "pedir-busca"){
+    const m = resultadosBusca.find(x=>x.videoId===id);
+    if(m) pedirMusica(m, "busca");
+  }else if(acao === "pedir-link"){
+    if(previaLink) pedirMusica(previaLink, "link");
+  }else if(acao === "pedir-catalogo"){
+    const m = estado.catalogo.find(x=>x.id===id);
+    if(m) pedirMusica(m, "catalogo");
+  }else if(acao === "cancelar-pedido"){
+    await acaoPedido(id, {status:"cancelado"}, "Pedido cancelado.");
+  }else if(acao === "copiar-pix"){
+    const canvas = document.querySelector('canvas[data-pix-qr="' + CSS.escape(id) + '"]');
+    const payload = canvas ? canvas.getAttribute("data-payload") : "";
+    try{ await navigator.clipboard.writeText(payload); toast("Pix copia e cola copiado."); }
+    catch(e){ toast("Toque e segure no código para copiar."); }
+  }else if(acao === "confirmar-pagamento"){
+    await confirmarPagamento(id);
+  }else if(acao === "aprovar-pedido"){
+    await acaoPedido(id, {status:"aprovado"}, "Música aprovada e na fila.");
+  }else if(acao === "recusar-pedido"){
+    await acaoPedido(id, {status:"recusado"}, "Pedido recusado.");
+  }else if(acao === "excluir-catalogo"){
+    try{ await loja.excluirCatalogo(id); toast("Música retirada da playlist da casa."); }
+    catch(e){ toast(erroSimples(e)); }
+  }
+});
+$("nav-cliente").addEventListener("click", ()=>trocarVisao("cliente"));
+$("nav-telao").addEventListener("click", ()=>trocarVisao("telao"));
+$("nav-dono").addEventListener("click", ()=>trocarVisao("dono"));
+$("btn-buscar").addEventListener("click", buscarYouTube);
+$("busca-texto").addEventListener("keydown", function(ev){ if(ev.key==="Enter") buscarYouTube(); });
+$("btn-usar-link").addEventListener("click", usarLink);
+$("btn-iniciar-telao").addEventListener("click", iniciarTelao);
+$("btn-pular").addEventListener("click", pularMusica);
+$("btn-pausar").addEventListener("click", async function(){
+  const pausar = !estado.config.pedidosPausados;
+  try{
+    await loja.salvarConfig({pedidosPausados: pausar});
+    toast(pausar ? "Pedidos pausados. Boa atração." : "Pedidos liberados.");
+  }catch(e){ toast(erroSimples(e)); }
+});
+$("btn-limpar").addEventListener("click", async function(){
+  const ids = estado.pedidos
+    .filter(p=>["tocada","recusado","cancelado","erro"].indexOf(p.status)>=0)
+    .map(p=>p.id);
+  if(!ids.length){ toast("Nada para limpar."); return; }
+  try{ await loja.excluirPedidos(ids); toast(ids.length + " registro(s) limpos."); }
+  catch(e){ toast(erroSimples(e)); }
+});
+$("btn-salvar-config").addEventListener("click", salvarConfiguracoes);
+$("btn-catalogo-add").addEventListener("click", adicionarAoCatalogo);
+$("btn-copiar-link").addEventListener("click", async function(){
+  try{ await navigator.clipboard.writeText(linkCliente()); toast("Link do cliente copiado."); }
+  catch(e){ toast("Copie o link mostrado na tela."); }
+});
+$("btn-imprimir-qr").addEventListener("click", function(){ desenharQRs(); window.print(); });
+$("btn-dono-entrar").addEventListener("click", async function(){
+  $("dono-login-erro").textContent = "";
+  try{ await loja.entrarDono($("dono-email").value.trim(), $("dono-senha").value); toast("Bem-vindo, dono."); }
+  catch(e){ $("dono-login-erro").textContent = e.message && e.message.indexOf("administradora")>=0 ? e.message : erroSimples(e); }
+});
+$("btn-dono-criar-admin").addEventListener("click", async function(){
+  $("dono-login-erro").textContent = "";
+  const email = $("dono-email").value.trim(), senha = $("dono-senha").value;
+  if(!email || senha.length < 6){ $("dono-login-erro").textContent = "Informe e-mail e uma senha com pelo menos 6 caracteres."; return; }
+  try{
+    await loja.criarPrimeiroAdmin(email, senha);
+    configFormPreenchido = false;
+    toast("Primeiro administrador criado. Agora confira as configurações.");
+  }catch(e){ $("dono-login-erro").textContent = erroSimples(e); }
+});
+$("btn-dono-sair").addEventListener("click", async function(){
+  try{ await loja.sairDono(); configFormPreenchido = false; toast("Você saiu do dono."); }
+  catch(e){ toast(erroSimples(e)); }
+});
+
+/* ---------------- início ---------------- */
+(async function iniciar(){
+  const temConfig = FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.appId;
+  estado.modoLocal = !temConfig;
+  if(temConfig){
+    try{
+      loja = await criarLojaFirebase();
+      loja.iniciar();
+      // cliente entra anônimo para pedir; dono entra com e-mail/senha na visão Dono
+      setTimeout(function(){
+        if(!estado.usuario) loja.garantirAnonimo().catch(function(){
+          toast("Não consegui entrar como cliente. Confira se o login anônimo está ligado no Firebase.");
+        });
+      }, 600);
+    }catch(e){
+      estado.modoLocal = true;
+      loja = criarLojaLocal();
+      loja.iniciar();
+      toast("Firebase não carregou. Abrindo em modo teste local.");
+    }
+  }else{
+    loja = criarLojaLocal();
+    loja.iniciar();
+  }
+  renderizarTudo();
+})();
+
+/* funções puras expostas para teste automatizado local */
+window.__pedesom = {
+  parsePrecoCentavos, formatarPreco, extrairVideoId, parseDuracaoISO8601,
+  crc16CCITT, pixPayload, qrMatriz, termoBloqueado, validarPedido,
+  getEstado: function(){ return estado; }
+};
+</script>
+</body>
+</html>

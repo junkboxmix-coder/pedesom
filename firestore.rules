@@ -1,0 +1,252 @@
+rules_version = '2';
+
+// PedeSom v1 — Jukebox do Bar (um bar/festa: barId "principal")
+// Princípio: validação só na tela não é segurança. Preço, modo, status
+// inicial e transições são conferidos aqui, no banco. Cliente nunca
+// marca pago/aprovado; só administrador confirma pagamento e aprova.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logado() {
+      return request.auth != null;
+    }
+    function ehAdmin() {
+      return logado()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.ativo == true;
+    }
+    function texto(v, minimo, maximo) {
+      return v is string && v.size() >= minimo && v.size() <= maximo;
+    }
+    function inteiro(v, minimo, maximo) {
+      return v is int && v >= minimo && v <= maximo;
+    }
+
+    // ---------- configuração pública (cliente lê; só admin escreve) ----------
+    // Pix e chave do YouTube ficam aqui porque o cliente precisa deles.
+    // A chave do YouTube deve ser restrita por domínio no Google Cloud.
+    function configPublicaValida(d) {
+      return d.keys().hasOnly(['barId','nomeBar','modo','precoCentavos',
+              'aprovacaoObrigatoria','pedidosPausados','duracaoMaxSeg',
+              'termosBloqueados','pixChave','pixNome','pixCidade',
+              'youtubeApiKey','atualizadoEm'])
+        && d.keys().hasAll(['barId','nomeBar','modo','precoCentavos',
+              'aprovacaoObrigatoria','pedidosPausados','duracaoMaxSeg',
+              'termosBloqueados','pixChave','pixNome','pixCidade',
+              'youtubeApiKey','atualizadoEm'])
+        && d.barId == 'principal'
+        && texto(d.nomeBar, 1, 60)
+        && d.modo in ['gratis','ficha','pix']
+        && inteiro(d.precoCentavos, 0, 100000)
+        && (d.modo == 'gratis' || d.precoCentavos > 0)
+        && d.aprovacaoObrigatoria is bool
+        && d.pedidosPausados is bool
+        && inteiro(d.duracaoMaxSeg, 60, 3600)
+        && d.termosBloqueados is list && d.termosBloqueados.size() <= 30
+        && texto(d.pixChave, 0, 77)
+        && (d.modo != 'pix' || d.pixChave.size() > 0)
+        && texto(d.pixNome, 0, 25)
+        && texto(d.pixCidade, 0, 15)
+        && texto(d.youtubeApiKey, 0, 100)
+        && d.atualizadoEm is timestamp;
+    }
+    match /config/publico {
+      allow read: if true;
+      allow create, update: if ehAdmin() && configPublicaValida(request.resource.data);
+      allow delete: if false;
+    }
+
+    // ---------- configuração privada (só admin) ----------
+    match /config/privado {
+      allow read: if ehAdmin();
+      allow create, update: if ehAdmin()
+        && request.resource.data.keys().hasOnly(['barId','emailDono','atualizadoEm'])
+        && request.resource.data.barId == 'principal'
+        && texto(request.resource.data.emailDono, 3, 120)
+        && request.resource.data.atualizadoEm is timestamp;
+      allow delete: if false;
+    }
+
+    // ---------- bootstrap do primeiro administrador ----------
+    // Leitura pública só do "já instalado". A escrita só vale junto com a
+    // criação do documento do próprio admin no mesmo lote (getAfter), e
+    // nunca depois de instalado: sem auto-promoção.
+    match /config/bootstrap {
+      allow read: if true;
+      allow create, update: if logado()
+        && request.resource.data.keys().hasOnly(['barId','instalado','adminUid','criadoEm'])
+        && request.resource.data.barId == 'principal'
+        && request.resource.data.instalado == true
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.criadoEm == request.time
+        && (resource == null || resource.data.instalado != true)
+        && getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.papel == 'admin'
+        && getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.ativo == true
+        && getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.email == request.auth.token.email;
+      allow delete: if false;
+    }
+
+    // ---------- administradores ----------
+    function adminValido(d) {
+      return d.keys().hasOnly(['barId','email','papel','ativo','criadoEm'])
+        && d.keys().hasAll(['barId','email','papel','ativo','criadoEm'])
+        && d.barId == 'principal'
+        && texto(d.email, 3, 120)
+        && d.papel == 'admin'
+        && d.ativo is bool
+        && d.criadoEm is timestamp;
+    }
+    match /admins/{uid} {
+      allow read: if ehAdmin() || (logado() && request.auth.uid == uid);
+      allow create: if adminValido(request.resource.data)
+        && request.resource.data.criadoEm == request.time
+        && (
+          ehAdmin()
+          || (
+            // bootstrap: só o próprio, só antes de instalado, no mesmo
+            // lote que marca o bootstrap como instalado
+            logado()
+            && request.auth.uid == uid
+            && request.resource.data.email == request.auth.token.email
+            && (!exists(/databases/$(database)/documents/config/bootstrap)
+                || get(/databases/$(database)/documents/config/bootstrap).data.instalado != true)
+            && getAfter(/databases/$(database)/documents/config/bootstrap).data.instalado == true
+            && getAfter(/databases/$(database)/documents/config/bootstrap).data.adminUid == uid
+          )
+        );
+      allow update: if ehAdmin() && adminValido(request.resource.data)
+        && request.resource.data.criadoEm == resource.data.criadoEm
+        && request.resource.data.email == resource.data.email
+        && (uid != request.auth.uid || request.resource.data.ativo == true);
+      allow delete: if ehAdmin() && uid != request.auth.uid;
+    }
+
+    // ---------- playlist da casa ----------
+    function catalogoValido(d) {
+      return d.keys().hasOnly(['barId','videoId','titulo','canal','duracaoSeg',
+              'ordem','ativo','criadoEm','atualizadoEm'])
+        && d.keys().hasAll(['barId','videoId','titulo','canal','duracaoSeg',
+              'ordem','ativo','criadoEm','atualizadoEm'])
+        && d.barId == 'principal'
+        && d.videoId is string && d.videoId.matches('^[A-Za-z0-9_-]{11}$')
+        && texto(d.titulo, 1, 120)
+        && texto(d.canal, 0, 80)
+        && inteiro(d.duracaoSeg, 0, 3600)
+        && inteiro(d.ordem, 0, 10000)
+        && d.ativo is bool
+        && d.criadoEm is timestamp
+        && d.atualizadoEm is timestamp;
+    }
+    match /catalogo/{id} {
+      allow read: if resource.data.ativo == true || ehAdmin();
+      allow create, update: if ehAdmin() && catalogoValido(request.resource.data);
+      allow delete: if ehAdmin();
+    }
+
+    // ---------- pedidos ----------
+    function pedidoNovoValido(d) {
+      let cfg = get(/databases/$(database)/documents/config/publico).data;
+      return d.keys().hasOnly(['barId','clienteUid','nome','mesa','videoId',
+              'titulo','canal','duracaoSeg','origem','modo','precoCentavos',
+              'status','codigo','criadoEm','atualizadoEm','pagoEm','aprovadoEm'])
+        && d.keys().hasAll(['barId','clienteUid','nome','mesa','videoId',
+              'titulo','canal','duracaoSeg','origem','modo','precoCentavos',
+              'status','codigo','criadoEm','atualizadoEm','pagoEm','aprovadoEm'])
+        && d.barId == 'principal'
+        && d.clienteUid == request.auth.uid
+        && texto(d.nome, 0, 30)
+        && texto(d.mesa, 0, 10)
+        && d.videoId is string && d.videoId.matches('^[A-Za-z0-9_-]{11}$')
+        && texto(d.titulo, 1, 120)
+        && texto(d.canal, 0, 80)
+        && inteiro(d.duracaoSeg, 0, 3600)
+        && (d.duracaoSeg == 0 || d.duracaoSeg <= cfg.duracaoMaxSeg)
+        && d.origem in ['busca','link','catalogo']
+        // pausa da atração vale no banco, não só na tela
+        && cfg.pedidosPausados == false
+        // modo e preço conferidos contra a configuração da casa
+        && d.modo == cfg.modo
+        && d.precoCentavos == (cfg.modo == 'gratis' ? 0 : cfg.precoCentavos)
+        // status inicial correto: cliente nunca nasce pago/aprovado
+        && (
+          cfg.modo == 'gratis'
+            ? (cfg.aprovacaoObrigatoria
+                ? d.status == 'aguardando_aprovacao'
+                : d.status == 'aprovado')
+            : d.status == 'aguardando_pagamento'
+        )
+        && d.codigo is string && d.codigo.matches('^[A-Z0-9]{6}$')
+        && d.criadoEm == request.time
+        && d.atualizadoEm == request.time
+        && d.pagoEm == null
+        && (d.status == 'aprovado' ? d.aprovadoEm == request.time : d.aprovadoEm == null);
+    }
+    function transicaoAdmin(antes, depois) {
+      let cfg = get(/databases/$(database)/documents/config/publico).data;
+      return (
+        // confirmar pagamento (Pix/ficha recebido no caixa)
+        (antes.status == 'aguardando_pagamento'
+          && depois.pagoEm == request.time
+          && (
+            (cfg.aprovacaoObrigatoria
+              && depois.status == 'aguardando_aprovacao'
+              && depois.aprovadoEm == antes.aprovadoEm)
+            || (!cfg.aprovacaoObrigatoria
+              && depois.status == 'aprovado'
+              && depois.aprovadoEm == request.time)
+          ))
+        || (antes.status == 'aguardando_pagamento'
+          && depois.status == 'recusado'
+          && depois.pagoEm == antes.pagoEm
+          && depois.aprovadoEm == antes.aprovadoEm)
+        // aprovação
+        || (antes.status == 'aguardando_aprovacao'
+          && depois.status == 'aprovado'
+          && depois.aprovadoEm == request.time
+          && depois.pagoEm == antes.pagoEm)
+        || (antes.status == 'aguardando_aprovacao'
+          && depois.status == 'recusado'
+          && depois.pagoEm == antes.pagoEm
+          && depois.aprovadoEm == antes.aprovadoEm)
+        // fila e telão
+        || (antes.status == 'aprovado'
+          && depois.status in ['tocando','recusado']
+          && depois.pagoEm == antes.pagoEm
+          && depois.aprovadoEm == antes.aprovadoEm)
+        || (antes.status == 'tocando'
+          && depois.status in ['tocada','erro']
+          && depois.pagoEm == antes.pagoEm
+          && depois.aprovadoEm == antes.aprovadoEm)
+      );
+    }
+    match /pedidos/{id} {
+      // público vê só a fila (aprovado/tocando); cliente vê os próprios;
+      // dono vê tudo. Nome/mesa de pedido pendente não vaza para outros.
+      allow read: if ehAdmin()
+        || (logado() && resource.data.clienteUid == request.auth.uid)
+        || resource.data.status in ['aprovado','tocando'];
+      allow create: if logado() && pedidoNovoValido(request.resource.data);
+      allow update: if request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['status','atualizadoEm','pagoEm','aprovadoEm'])
+        && request.resource.data.atualizadoEm == request.time
+        && (
+          // cliente só cancela o próprio pedido ainda pendente
+          (logado()
+            && resource.data.clienteUid == request.auth.uid
+            && resource.data.status in ['aguardando_pagamento','aguardando_aprovacao']
+            && request.resource.data.status == 'cancelado'
+            && request.resource.data.pagoEm == resource.data.pagoEm
+            && request.resource.data.aprovadoEm == resource.data.aprovadoEm)
+          || (ehAdmin() && transicaoAdmin(resource.data, request.resource.data))
+        );
+      // limpar histórico: só admin, só registro encerrado
+      allow delete: if ehAdmin()
+        && resource.data.status in ['tocada','recusado','cancelado','erro'];
+    }
+
+    // tudo o resto: negado
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
