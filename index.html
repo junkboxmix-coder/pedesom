@@ -42,12 +42,12 @@ header.topo{position:relative;padding:20px 58px 6px;text-align:center}
 }
 .aviso-modo[hidden]{display:none}
 nav.visoes{
-  position:sticky;top:0;z-index:20;display:grid;grid-template-columns:1fr 1fr;
+  position:sticky;top:0;z-index:20;display:grid;grid-template-columns:1fr 1fr 1fr;
   gap:8px;padding:12px 0;background:var(--bg);box-shadow:0 10px 18px rgba(0,0,0,.45);
 }
 nav.visoes button{
   min-height:56px;border-radius:14px;border:1px solid var(--linha);
-  background:var(--card);color:var(--texto);font-size:17px;font-weight:800;
+  background:var(--card);color:var(--texto);font-size:15px;font-weight:800;
   cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 4px;
 }
 nav.visoes button.ativo{background:linear-gradient(180deg,var(--ouro2),var(--ouro));color:var(--ouro-texto);border-color:var(--ouro)}
@@ -334,6 +334,10 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>
       Administrador
     </button>
+    <button type="button" id="nav-telao">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      Telão
+    </button>
   </nav>
 
   <!-- ============ CLIENTE ============ -->
@@ -466,12 +470,12 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
 
       <div class="card">
         <h2>Liberar músicas</h2>
-        <p>Cliente pagou o Pix e mostrou o comprovante? Leia o QR dele ou digite o código de 6 dígitos, confira o Pix recebido e libere.</p>
+        <p>Cliente pagou o Pix e mostrou o comprovante? Leia o QR dele ou digite o código de 6 números, confira o Pix recebido e libere.</p>
         <button type="button" class="btn" id="btn-ler-qr">Ler QR do cliente</button>
         <video id="camera-qr" playsinline muted hidden></video>
-        <label for="liberar-codigo">Ou digite o código de 6 dígitos</label>
+        <label for="liberar-codigo">Ou digite o código de 6 números</label>
         <div class="liberar-linha">
-          <input type="text" id="liberar-codigo" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABC123">
+          <input type="text" id="liberar-codigo" maxlength="6" autocomplete="off" inputmode="numeric" pattern="[0-9]*" placeholder="123456">
           <button type="button" class="btn sec" id="btn-buscar-codigo">Buscar</button>
         </div>
         <p class="liberar-msg" id="liberar-msg"></p>
@@ -563,13 +567,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.8 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.9 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.8 — Peça sua música (jukebox do bar/festa)
+   euDj v1.9 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -587,7 +591,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.8";
+const VERSAO = "1.9";
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
@@ -682,12 +686,17 @@ function formatarDuracao(seg){
   return m + ":" + String(s).padStart(2,"0");
 }
 function gerarCodigo(){
-  const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let c = "";
-  const arr = new Uint8Array(6);
-  (window.crypto || {}).getRandomValues ? crypto.getRandomValues(arr) : arr.forEach((_,i)=>arr[i]=Math.floor(Math.random()*256));
-  for(let i=0;i<6;i++) c += letras[arr[i] % letras.length];
-  return c;
+  // v1.9: código do pedido só com números, 6 dígitos (000000–999999),
+  // zeros à esquerda preservados (é texto, nunca número).
+  let n;
+  if((window.crypto || {}).getRandomValues){
+    const arr = new Uint32Array(1);
+    do{ crypto.getRandomValues(arr); }while(arr[0] >= 4294000000); // sem viés
+    n = arr[0] % 1000000;
+  }else{
+    n = Math.floor(Math.random() * 1000000);
+  }
+  return String(n).padStart(6, "0");
 }
 function termoBloqueado(titulo, canal, termos){
   const alvo = normalizarTexto((titulo||"") + " " + (canal||""));
@@ -1389,7 +1398,7 @@ function formaDoPedido(p){ return p && p.formaPagamento === "dinheiro" ? "dinhei
 function rotuloForma(p){ return formaDoPedido(p) === "dinheiro" ? "Dinheiro" : "Pix"; }
 
 /* Grupo Pix = mesmo cliente + mesmo código + mesmo status + modo pix.
-   Sem campo novo no banco: o código de 6 caracteres amarra o grupo.
+   Sem campo novo no banco: o código de 6 números amarra o grupo.
    Código igual de outro cliente nunca entra no mesmo grupo. */
 function chaveGrupoPix(p){
   return [p.clienteUid||"", p.codigo||"", p.status||"", p.modo||""].join("|");
@@ -1460,13 +1469,14 @@ function trocarVisao(nome, atualizarEndereco){
   ["cliente","telao","dono"].forEach(function(v){
     $("visao-"+v).classList.toggle("ativa", v===nome);
   });
-  // v1.7: cliente não vê navegação; telão só pelo endereço/telao.html.
-  // A barra só aparece no administrador (Cliente/Administrador).
+  // v1.7/v1.9: cliente não vê navegação (só a engrenagem).
+  // A barra só aparece no administrador (Cliente/Administrador/Telão).
   $("nav-visoes").hidden = nome !== "dono";
   // v1.8: engrenagem discreta só no cliente, leva ao administrador.
   $("btn-engrenagem").hidden = nome !== "cliente";
   $("nav-cliente").classList.toggle("ativo", false);
   $("nav-dono").classList.toggle("ativo", nome === "dono");
+  $("nav-telao").classList.toggle("ativo", false);
   document.body.classList.toggle("modo-telao", nome==="telao");
   if(atualizarEndereco !== false && location.hash !== "#"+nome)
     location.hash = nome;
@@ -2185,7 +2195,7 @@ function mostrarBuscaLiberacao(){
     const existe = estado.pedidos.some(p=>p.codigo === liberarBusca.codigo);
     mensagemLiberacao(existe
       ? "Esse código já foi liberado, recusado ou cancelado. Nada para liberar."
-      : "Código não encontrado. Confira os 6 dígitos com o cliente.", "erro");
+      : "Código não encontrado. Confira os 6 números com o cliente.", "erro");
     return;
   }
   if(grupos.length > 1){
@@ -2204,7 +2214,7 @@ function buscarCodigoLiberacao(codigo, clienteUid){
   if(!/^[A-Z0-9]{6}$/.test(cod)){
     liberarBusca = null;
     $("liberar-resultado").innerHTML = "";
-    mensagemLiberacao("Digite o código de 6 dígitos do comprovante do cliente.", "erro");
+    mensagemLiberacao("Digite o código de 6 números do comprovante do cliente.", "erro");
     return;
   }
   liberarBusca = {codigo: cod, clienteUid: clienteUid || ""};
@@ -2241,14 +2251,14 @@ function pararCameraQR(){
 async function lerQRComCamera(){
   if(cameraLendo){ pararCameraQR(); return; }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !("BarcodeDetector" in window)){
-    mensagemLiberacao("Este aparelho/navegador não lê QR pela câmera aqui. Digite o código de 6 dígitos do cliente.", "erro");
+    mensagemLiberacao("Este aparelho/navegador não lê QR pela câmera aqui. Digite o código de 6 números do cliente.", "erro");
     return;
   }
   try{
     cameraStream = await navigator.mediaDevices.getUserMedia(
       {video: {facingMode: "environment"}, audio: false});
   }catch(e){
-    mensagemLiberacao("Câmera não liberada. Permita a câmera ou digite o código de 6 dígitos.", "erro");
+    mensagemLiberacao("Câmera não liberada. Permita a câmera ou digite o código de 6 números.", "erro");
     return;
   }
   const video = $("camera-qr");
@@ -2269,7 +2279,7 @@ async function lerQRComCamera(){
           $("liberar-codigo").value = lido.codigo;
           buscarCodigoLiberacao(lido.codigo, lido.clienteUid);
         }else{
-          mensagemLiberacao("Esse QR não é o comprovante do euDj. Peça o código de 6 dígitos.", "erro");
+          mensagemLiberacao("Esse QR não é o comprovante do euDj. Peça o código de 6 números.", "erro");
         }
         return;
       }
@@ -2519,6 +2529,7 @@ document.addEventListener("click", async function(ev){
 });
 $("nav-cliente").addEventListener("click", ()=>trocarVisao("cliente"));
 $("nav-dono").addEventListener("click", ()=>trocarVisao("dono"));
+$("nav-telao").addEventListener("click", ()=>trocarVisao("telao"));
 $("btn-engrenagem").addEventListener("click", ()=>trocarVisao("dono"));
 $("btn-buscar").addEventListener("click", buscarYouTube);
 $("btn-pagar-pix").addEventListener("click", function(){ finalizarSelecaoPix("pix"); });
@@ -2620,7 +2631,7 @@ window.__pedesom = {
   parsePrecoCentavos, formatarPreco, extrairVideoId, parseDuracaoISO8601,
   crc16CCITT, pixPayload, qrMatriz, termoBloqueado, validarPedido,
   agruparParaExibir, grupoDoPedido, totalPedidos, maxMusicas,
-  conteudoComprovante, lerComprovante, buscarGruposPorCodigo, formaDoPedido,
+  gerarCodigo, conteudoComprovante, lerComprovante, buscarGruposPorCodigo, formaDoPedido,
   getSelecaoPix: function(){ return selecaoPix.slice(); },
   getEstado: function(){ return estado; }
 };

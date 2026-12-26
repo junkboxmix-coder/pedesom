@@ -1,4 +1,4 @@
-# euDj v1.8 — Peça sua música (jukebox do bar/festa)
+# euDj v1.9 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o administrador aprova no caixa e a música toca no telão (YouTube
@@ -19,6 +19,20 @@ fica guardada.
 > sincronizando**. Sem o `firebaseConfig` preenchido, o sistema abre em
 > **modo teste local** (um aparelho só, aviso na tela). Só vira sistema de
 > verdade depois dos passos abaixo, com publicação conferida no link.
+
+## Novidades da v1.9
+
+- **Código do pedido só com números:** o comprovante agora traz um
+  código de **6 números** (000000–999999, com zeros à esquerda), mais
+  fácil de ditar e digitar no caixa. O campo de busca do administrador
+  abre o teclado numérico no celular. Pedido antigo pendente com código
+  com letras continua podendo ser buscado e liberado normalmente.
+- **Botão Telão no administrador:** a barra do administrador agora tem
+  **Cliente / Administrador / Telão**; tocar em Telão abre a tela do
+  telão. O cliente continua sem caminho visual além da engrenagem.
+- **Publicar as regras do Firestore ANTES do site v1.9:** assim o banco
+  já passa a exigir código só numérico na criação do pedido antes de a
+  tela nova entrar no ar (pedido antigo com letras segue liberável).
 
 ## Novidades da v1.8
 
@@ -235,7 +249,7 @@ depois** da atração.
   máximo da música (minutos)** também é do dono): a barra fixa mostra
   "2 de 3 músicas • Total R$ X", dá para remover e o botão **Pagar com
   Pix** cria o pedido do grupo com **um Pix só pela soma** (ex.: 3 ×
-  R$ 1,00 = R$ 3,00) e um código de 6 dígitos. Com 1 música também
+  R$ 1,00 = R$ 3,00) e um código de 6 números. Com 1 música também
   finaliza. Música acima do limite e repetida na seleção são
   bloqueadas com aviso. Ao finalizar, o cliente escolhe a forma nos
   botões grandes **Pagar com Pix** ou **Pagar em dinheiro** (o dono
@@ -248,7 +262,7 @@ depois** da atração.
   no pedido e aparece no comprovante e no card do dono, para o caixa
   saber o que conferir. No Pix, depois de pagar, o cliente toca em **Já
   paguei — confirmar pagamento** e o sistema devolve o **comprovante**:
-  código de 6 dígitos em destaque + QR + total e músicas, com o aviso
+  código de 6 números em destaque + QR + total e músicas, com o aviso
   "Mostre este código no caixa para liberar suas músicas". Esse clique
   **não prova pagamento** — só avisa; quem libera é o caixa conferindo
   o Pix. **Cancelar** cancela o grupo inteiro ainda aguardando.
@@ -256,7 +270,7 @@ depois** da atração.
   Acompanha o estado e a posição em **Meus pedidos**.
 - **Dono/caixa:** em **Liberar músicas**, lê o QR do comprovante do
   cliente pela câmera (quando o aparelho/navegador suporta) ou digita
-  o código de 6 dígitos e toca **Buscar**: aparecem músicas,
+  o código de 6 números e toca **Buscar**: aparecem músicas,
   cliente/mesa e total; um toque em **Conferi o Pix — liberar
   músicas** (ou **Recebi o dinheiro — liberar músicas**) confirma o
   pagamento e põe o grupo inteiro na fila de uma
