@@ -1,4 +1,4 @@
-# euDj v1.4 — Peça sua música (jukebox do bar/festa)
+# euDj v1.5 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o dono aprova no caixa e a música toca no telão (YouTube
@@ -171,6 +171,8 @@ depois** da atração.
 - [ ] Pedir de **outro celular**, aprovar no caixa, ouvir tocar.
 - [ ] Testar **Pular** e **Pausar pedidos** (pausa durante DJ/cantor).
 - [ ] Modo de cobrança definido e testado (grátis, ficha ou Pix).
+- [ ] No Pix: selecionar 3 músicas, conferir o total somado num QR só,
+      confirmar uma vez no Dono e ver as 3 entrarem juntas.
 - [ ] **Plano B se a internet cair:** playlist baixada/pen drive do DJ ou
       som ambiente da casa assumem; o jukebox volta quando a internet
       voltar. Não prometa pedido pelo celular sem internet.
@@ -191,12 +193,22 @@ depois** da atração.
 ## Como funciona no dia a dia
 
 - **Cliente:** QR → busca ou cola o link ou escolhe da playlist → botão
-  **Pedir**. Se for ficha/Pix, paga e mostra o código de 6 letras no
-  caixa. Acompanha o estado e a posição em **Meus pedidos** e pode
-  cancelar enquanto estiver pendente.
-- **Dono/caixa:** confirma **Pix recebido**/**Ficha recebida** (só o
-  caixa confirma — cliente nunca marca pago), aprova ou recusa, pula,
-  pausa na atração, limpa o histórico.
+  **Pedir**. No modo **Pix**, cada **Pedir** adiciona a música a uma
+  seleção de **até 3 músicas**: a barra fixa mostra "2 de 3 músicas •
+  Total R$ X", dá para remover e o botão **Pagar com Pix** cria o
+  pedido do grupo com **um Pix só pela soma** (ex.: 3 × R$ 1,00 =
+  R$ 3,00) e um código de 6 letras. Com 1 música também finaliza.
+  Quarta música e música repetida na seleção são bloqueadas com aviso.
+  Em **Meus pedidos**, o grupo aparece num card só, com um QR do total;
+  **Cancelar** cancela o grupo inteiro ainda aguardando pagamento.
+  Na ficha, cada música continua com seu código, como antes.
+  Acompanha o estado e a posição em **Meus pedidos**.
+- **Dono/caixa:** em **Aguardando pagamento**, o grupo Pix aparece num
+  card só com as músicas e o total: um toque em **Pix recebido**
+  confirma o grupo inteiro (nunca confirmar 3 vezes); **Recusar**
+  recusa o grupo. Depois de pago, aprova música a música ou recusa,
+  pula, pausa na atração, limpa o histórico. Só o caixa confirma
+  pagamento — cliente nunca marca pago.
 - **Telão:** tocando agora, próximas 3 e QR do cliente. Avança sozinho,
   obedece o pular do dono e toca a playlist da casa com a fila vazia.
 - Duplicada: o sistema bloqueia música já pendente/na fila que o cliente
@@ -211,8 +223,11 @@ depois** da atração.
 - Um bar/festa por instalação (preparado com `barId` para multi-bar
   depois). Vender para vários bares pede uma v2 multi-bar.
 - Pagamento Pix é **confirmação manual** do caixa (sem Pix dinâmico
-  automático). Confira o valor e o código antes de tocar em
-  **Pix recebido**.
+  automático). Confira o **total** e o código antes de tocar em
+  **Pix recebido**. O total é a soma dos preços unitários gravados em
+  cada pedido do grupo; se o preço mudar depois, o Pix já gerado não
+  muda. Grupo é amarrado por cliente + código, sem campo novo no
+  banco — as regras não mudaram na v1.5.
 - Sem App Check/rate limit ainda: escrita pública de pedido tem
   validação nas regras, mas spam em massa só se freia de verdade com
   App Check no console (passo futuro recomendado).

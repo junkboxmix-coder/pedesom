@@ -135,6 +135,31 @@ button.btn svg{width:22px;height:22px;flex:0 0 auto}
 .acoes-pedido button{flex:1 1 0;min-height:52px;font-size:16px;padding:10px 8px}
 .item-dono .info{min-width:0}
 .item-dono .acoes{flex:0 0 148px}
+/* ---- v1.5: até 3 músicas no mesmo Pix (soma) ---- */
+.lista-grupo{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.lista-grupo li{font-weight:700;line-height:1.3;overflow-wrap:break-word}
+.total-grupo{font-weight:900;color:var(--ouro2)}
+.item-dono-grupo{flex-direction:column;gap:10px}
+.item-dono-grupo .info{width:100%}
+.item-dono-grupo .acoes{flex:none;flex-direction:row;width:100%}
+.item-dono-grupo .acoes button{flex:1 1 0}
+.selecao-pix{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:40;
+  width:min(592px,calc(100vw - 20px));max-height:46dvh;overflow:auto;
+  background:#211d12;border:2px solid var(--ouro);border-radius:18px;
+  padding:14px;box-shadow:0 18px 44px rgba(0,0,0,.65);
+}
+.selecao-pix[hidden]{display:none}
+body.com-selecao .wrap{padding-bottom:340px}
+body.modo-telao .selecao-pix{display:none!important}
+.selecao-cabeca{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.selecao-cabeca strong{font-size:19px}
+.selecao-total{font-size:20px;font-weight:900;color:var(--ouro2);white-space:nowrap}
+.selecao-lista{margin:10px 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.selecao-lista li{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.28);border:1px solid var(--linha);border-radius:12px;padding:8px 8px 8px 12px}
+.selecao-lista .nome{flex:1;min-width:0;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.selecao-lista button{flex:0 0 auto;min-height:48px;padding:8px 14px;border-radius:10px;border:1px solid var(--vermelho);background:#33120f;color:#ffb3a8;font-size:15px;font-weight:800;cursor:pointer}
+.selecao-ajuda{margin:0 0 10px;color:var(--suave);font-size:15px;text-align:center}
 .estado-vazio{color:var(--suave);text-align:center;padding:18px 8px}
 .status{font-weight:800}
 .status.aguardando_pagamento{color:var(--azul)}
@@ -314,6 +339,16 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
       <h2>Meus pedidos</h2>
       <div class="lista" id="meus-pedidos"></div>
     </div>
+
+    <div class="selecao-pix" id="selecao-pix" hidden aria-live="polite">
+      <div class="selecao-cabeca">
+        <strong id="selecao-titulo">0 de 3 músicas</strong>
+        <span class="selecao-total" id="selecao-total">Total R$ 0,00</span>
+      </div>
+      <ul class="selecao-lista" id="selecao-lista"></ul>
+      <p class="selecao-ajuda" id="selecao-ajuda">Escolha até 3 músicas e pague a soma num Pix só.</p>
+      <button type="button" class="btn" id="btn-pagar-pix">Pagar com Pix</button>
+    </div>
   </section>
 
   <!-- ============ TELÃO ============ -->
@@ -463,13 +498,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.4 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.5 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.4 — Peça sua música (jukebox do bar/festa)
+   euDj v1.5 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -487,7 +522,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.4";
+const VERSAO = "1.5";
 
 /* ---------------- utilidades puras ---------------- */
 function esc(s){
@@ -971,6 +1006,17 @@ function criarLojaLocal(){
       dados.pedidos.push(p); salvar(); publicar();
       return p.id;
     },
+    criarPedidos: async function(lista){
+      const base = Date.now();
+      const ids = lista.map(function(p,i){
+        p.id = "p" + base.toString(36) + i + gerarCodigo().toLowerCase();
+        p.criadoEmMs = base + i; p.atualizadoEmMs = base + i;
+        dados.pedidos.push(p);
+        return p.id;
+      });
+      salvar(); publicar();
+      return ids;
+    },
     atualizarPedido: async function(id, patch){
       const p = dados.pedidos.find(x=>x.id===id);
       if(!p) throw new Error("Pedido não encontrado");
@@ -978,6 +1024,16 @@ function criarLojaLocal(){
       if(limpo._pagou){ limpo.pagoEmMs = Date.now(); delete limpo._pagou; }
       if(limpo.status === "aprovado") limpo.aprovadoEmMs = Date.now();
       Object.assign(p, limpo, {atualizadoEmMs: Date.now()});
+      salvar(); publicar();
+    },
+    atualizarPedidos: async function(ids, patch){
+      const limpo = Object.assign({}, patch);
+      if(limpo._pagou){ limpo.pagoEmMs = Date.now(); delete limpo._pagou; }
+      if(limpo.status === "aprovado") limpo.aprovadoEmMs = Date.now();
+      ids.forEach(function(id){
+        const p = dados.pedidos.find(x=>x.id===id);
+        if(p) Object.assign(p, limpo, {atualizadoEmMs: Date.now()});
+      });
       salvar(); publicar();
     },
     excluirPedidos: async function(ids){
@@ -1165,12 +1221,43 @@ async function criarLojaFirebase(){
       const ref = await F.addDoc(F.collection(db,"pedidos"), doc);
       return ref.id;
     },
+    criarPedidos: async function(lista){
+      await this.garantirAnonimo();
+      const lote = F.writeBatch(db);
+      const ids = [];
+      lista.forEach(function(p){
+        const agora = F.serverTimestamp();
+        const doc = Object.assign({}, p, {
+          clienteUid: auth.currentUser.uid,
+          criadoEm: agora, atualizadoEm: agora,
+          pagoEm: null,
+          aprovadoEm: p.status === "aprovado" ? agora : null
+        });
+        delete doc.id; delete doc.criadoEmMs; delete doc.atualizadoEmMs;
+        const ref = F.doc(F.collection(db,"pedidos"));
+        lote.set(ref, doc);
+        ids.push(ref.id);
+      });
+      await lote.commit(); // tudo ou nada: grupo Pix nunca nasce pela metade
+      return ids;
+    },
     atualizarPedido: async function(id, patch){
       const dados = Object.assign({}, patch, {atualizadoEm: F.serverTimestamp()});
       if(patch.status === "aprovado") dados.aprovadoEm = F.serverTimestamp();
       if(patch._pagou){ dados.pagoEm = F.serverTimestamp(); delete dados._pagou; }
       delete dados.criadoEmMs; delete dados.atualizadoEmMs;
       await F.updateDoc(F.doc(db,"pedidos",id), dados);
+    },
+    atualizarPedidos: async function(ids, patch){
+      const lote = F.writeBatch(db);
+      ids.forEach(function(id){
+        const dados = Object.assign({}, patch, {atualizadoEm: F.serverTimestamp()});
+        if(patch.status === "aprovado") dados.aprovadoEm = F.serverTimestamp();
+        if(patch._pagou){ dados.pagoEm = F.serverTimestamp(); delete dados._pagou; }
+        delete dados.criadoEmMs; delete dados.atualizadoEmMs;
+        lote.update(F.doc(db,"pedidos",id), dados);
+      });
+      await lote.commit(); // confirma/recusa/cancela o grupo inteiro de uma vez
     },
     excluirPedidos: async function(ids){
       const lote = F.writeBatch(db);
@@ -1198,6 +1285,43 @@ async function criarLojaFirebase(){
 let visaoAtual = "cliente";
 let resultadosBusca = [];
 let previaLink = null;
+let selecaoPix = [];        // até 3 músicas aguardando o Pix único (só no modo Pix)
+let finalizandoPix = false;
+const MAX_MUSICAS_PIX = 3;
+
+/* Grupo Pix = mesmo cliente + mesmo código + mesmo status + modo pix.
+   Sem campo novo no banco: o código de 6 caracteres amarra o grupo.
+   Código igual de outro cliente nunca entra no mesmo grupo. */
+function chaveGrupoPix(p){
+  return [p.clienteUid||"", p.codigo||"", p.status||"", p.modo||""].join("|");
+}
+function ehGrupoPix(p){
+  return p && p.modo === "pix" && p.status === "aguardando_pagamento";
+}
+function grupoDoPedido(id){
+  const alvo = estado.pedidos.find(p=>p.id===id);
+  if(!alvo) return [];
+  if(!ehGrupoPix(alvo)) return [alvo];
+  const chave = chaveGrupoPix(alvo);
+  return ordenarPedidos(estado.pedidos.filter(p=>ehGrupoPix(p) && chaveGrupoPix(p)===chave));
+}
+function totalPedidos(lista){
+  // total = soma dos preços unitários GRAVADOS, nunca valor digitado
+  return lista.reduce((soma,p)=>soma + (Number(p.precoCentavos)||0), 0);
+}
+function agruparParaExibir(lista){
+  const unidades = [], porChave = {};
+  ordenarPedidos(lista).forEach(function(p){
+    if(ehGrupoPix(p)){
+      const chave = chaveGrupoPix(p);
+      if(!porChave[chave]){ porChave[chave] = []; unidades.push(porChave[chave]); }
+      porChave[chave].push(p);
+    }else{
+      unidades.push([p]);
+    }
+  });
+  return unidades;
+}
 
 function visaoDaURL(){
   const h = (location.hash || "").replace("#","").toLowerCase();
@@ -1214,6 +1338,7 @@ function trocarVisao(nome, atualizarEndereco){
   if(atualizarEndereco !== false && location.hash !== "#"+nome)
     location.hash = nome;
   if(nome==="telao") desenharQRs();
+  renderizarSelecaoPix();
   window.scrollTo(0,0);
 }
 async function alternarTelaCheia(){
@@ -1236,7 +1361,7 @@ function textoModo(){
   const c = estado.config;
   if(c.modo === "gratis") return "Pedidos grátis";
   if(c.modo === "ficha") return "Ficha no caixa: " + formatarPreco(c.precoCentavos) + " por música";
-  return "Pix: " + formatarPreco(c.precoCentavos) + " por música";
+  return "Pix: " + formatarPreco(c.precoCentavos) + " por música • até 3 num Pix só";
 }
 function renderizarTudo(){
   $("aviso-modo").hidden = !estado.modoLocal;
@@ -1249,6 +1374,7 @@ function renderizarTudo(){
     ? "Toque em Buscar. A busca só acontece quando você toca, para economizar a cota."
     : "Busca desligada por enquanto: cole o link do YouTube ou escolha na playlist da casa.";
   renderizarCatalogo();
+  renderizarSelecaoPix();
   renderizarPedidos();
   renderizarDono();
   desenharQRs();
@@ -1289,22 +1415,37 @@ function posicaoNaFila(pedido){
   return "Posição " + (i+1) + " da fila" + (tocando ? " (depois da que está tocando)" : "");
 }
 function renderizarPedidos(){
-  // cliente
+  // cliente: grupo Pix aguardando vira UM card (pedido avulso = grupo de 1)
   const meus = meusPedidos().filter(p=>STATUS_ATIVOS.indexOf(p.status)>=0 || p.status==="tocada");
   const caixa = $("meus-pedidos");
   if(!meus.length){
     caixa.innerHTML = '<div class="estado-vazio">Você ainda não pediu nenhuma música.</div>';
   }else{
-    caixa.innerHTML = meus.map(function(p){
+    const unidades = agruparParaExibir(meus);
+    caixa.innerHTML = unidades.map(function(grupo){
+      const p = grupo[0];
+      const total = totalPedidos(grupo);
       let extra = '<span class="status ' + esc(p.status) + '">' + esc(STATUS_TEXTO[p.status]||p.status) + '</span>';
       const pos = posicaoNaFila(p);
       if(pos) extra += " • " + esc(pos);
+      let titulo;
+      if(grupo.length > 1){
+        titulo = '<div class="titulo">' + grupo.length + ' músicas no mesmo Pix</div>'
+          + '<ol class="lista-grupo">' + grupo.map(function(g,i){
+              return '<li>' + (i+1) + '. ' + esc(g.titulo) + '</li>';
+            }).join("") + '</ol>';
+        extra += ' • <span class="total-grupo">Total ' + esc(formatarPreco(total)) + '</span>';
+      }else{
+        titulo = '<div class="titulo">' + esc(p.titulo) + '</div>';
+      }
       let pagamento = "";
       let botaoCopiar = "";
-      if(p.status === "aguardando_pagamento" && p.modo === "pix"){
+      if(ehGrupoPix(p)){
         if(estado.config.pixChave){
           pagamento = '<div class="pagamento-pedido">'
-            + '<div class="linha-codigo"><span>Pague o Pix e mostre o código no caixa:</span>'
+            + '<div class="linha-codigo"><span>Pague o Pix'
+            + (grupo.length > 1 ? ' de <b>' + esc(formatarPreco(total)) + '</b> (' + grupo.length + ' × ' + esc(formatarPreco(p.precoCentavos)) + ')' : '')
+            + ' e mostre o código no caixa:</span>'
             + '<span class="codigo">' + esc(p.codigo) + '</span></div>'
             + '<div class="qr-caixa qr-pedido"><canvas width="260" height="260" data-pix-qr="' + esc(p.id) + '"></canvas></div>'
             + '<details class="ver-codigo"><summary>Ver código Pix</summary>'
@@ -1321,22 +1462,24 @@ function renderizarPedidos(){
       }
       let botoes = "";
       if(botaoCopiar || p.status==="aguardando_pagamento" || p.status==="aguardando_aprovacao"){
+        const rotuloCancelar = grupo.length > 1 ? "Cancelar as " + grupo.length : "Cancelar";
         botoes = '<div class="acoes-pedido">' + botaoCopiar
-          + '<button type="button" class="btn sec" data-acao="cancelar-pedido" data-id="' + esc(p.id) + '">Cancelar</button></div>';
+          + '<button type="button" class="btn sec" data-acao="cancelar-pedido" data-id="' + esc(p.id) + '">' + rotuloCancelar + '</button></div>';
       }
-      return '<div class="item item-pedido"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
+      return '<div class="item item-pedido"><div class="info">' + titulo
         + '<div class="detalhe">' + extra + '</div></div>' + pagamento + botoes + '</div>';
     }).join("");
-    // QRs do Pix depois de montar o HTML
+    // um QR por grupo, com a SOMA dos preços gravados e txid = código do grupo
     caixa.querySelectorAll("canvas[data-pix-qr]").forEach(function(canvas){
-      const p = meus.find(x=>x.id===canvas.getAttribute("data-pix-qr"));
-      if(!p) return;
+      const grupo = grupoDoPedido(canvas.getAttribute("data-pix-qr"))
+        .filter(g=>g.clienteUid === estado.clienteUid);
+      if(!grupo.length) return;
       const payload = pixPayload({
         chave: estado.config.pixChave, nome: estado.config.pixNome,
-        cidade: estado.config.pixCidade, centavos: p.precoCentavos, txid: p.codigo
+        cidade: estado.config.pixCidade, centavos: totalPedidos(grupo), txid: grupo[0].codigo
       });
       desenharQR(canvas, payload);
-      const cola = $("pix-cola-" + p.id);
+      const cola = $("pix-cola-" + grupo[0].id);
       if(cola) cola.textContent = payload;
       canvas.setAttribute("data-payload", payload);
     });
@@ -1355,12 +1498,26 @@ function avisoDuplicada(p){
 }
 function renderizarListasDono(){
   const pagamentos = ordenarPedidos(estado.pedidos.filter(p=>p.status==="aguardando_pagamento"));
-  $("dono-pagamentos").innerHTML = pagamentos.length ? pagamentos.map(function(p){
+  $("dono-pagamentos").innerHTML = pagamentos.length ? agruparParaExibir(pagamentos).map(function(grupo){
+    const p = grupo[0];
     const rotulo = p.modo === "pix" ? "Pix recebido" : "Ficha recebida";
-    return '<div class="item item-dono"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
-      + '<div class="detalhe">' + detalhePedidoDono(p) + avisoDuplicada(p) + '</div></div>'
-      + '<div class="acoes"><button type="button" class="btn verde" data-acao="confirmar-pagamento" data-id="' + esc(p.id) + '">' + rotulo + '</button>'
-      + '<button type="button" class="btn perigo" data-acao="recusar-pedido" data-id="' + esc(p.id) + '">Recusar</button></div></div>';
+    if(grupo.length === 1){
+      return '<div class="item item-dono"><div class="info"><div class="titulo">' + esc(p.titulo) + '</div>'
+        + '<div class="detalhe">' + detalhePedidoDono(p) + avisoDuplicada(p) + '</div></div>'
+        + '<div class="acoes"><button type="button" class="btn verde" data-acao="confirmar-pagamento" data-id="' + esc(p.id) + '">' + rotulo + '</button>'
+        + '<button type="button" class="btn perigo" data-acao="recusar-pedido" data-id="' + esc(p.id) + '">Recusar</button></div></div>';
+    }
+    const total = totalPedidos(grupo);
+    const quem = [p.nome, p.mesa ? "mesa " + p.mesa : ""].filter(Boolean).join(" • ");
+    return '<div class="item item-dono item-dono-grupo"><div class="info">'
+      + '<div class="titulo">Pix • ' + grupo.length + ' músicas • Total ' + esc(formatarPreco(total)) + '</div>'
+      + '<ol class="lista-grupo">' + grupo.map(function(g,i){
+          return '<li>' + (i+1) + '. ' + esc(g.titulo) + avisoDuplicada(g) + '</li>';
+        }).join("") + '</ol>'
+      + '<div class="detalhe">' + esc(quem || "Sem nome") + ' • código ' + esc(p.codigo)
+      + ' • ' + grupo.length + ' × ' + esc(formatarPreco(p.precoCentavos)) + '</div></div>'
+      + '<div class="acoes"><button type="button" class="btn verde" data-acao="confirmar-pagamento" data-id="' + esc(p.id) + '">Pix recebido</button>'
+      + '<button type="button" class="btn perigo" data-acao="recusar-pedido" data-id="' + esc(p.id) + '">Recusar as ' + grupo.length + '</button></div></div>';
   }).join("") : '<div class="estado-vazio">Nenhum pagamento aguardando.</div>';
 
   const aprovacoes = ordenarPedidos(estado.pedidos.filter(p=>p.status==="aguardando_aprovacao"));
@@ -1452,7 +1609,7 @@ function preencherFormConfig(){
 }
 
 /* ---------------- ações do cliente ---------------- */
-function validarPedido(musica){
+function validarPedido(musica, contexto){
   const c = estado.config;
   if(!estado.modoLocal && !estado.configExiste)
     return "O dono ainda não terminou de configurar. Tente daqui a pouco.";
@@ -1464,23 +1621,27 @@ function validarPedido(musica){
     return "Essa música passa do limite de " + Math.round(c.duracaoMaxSeg/60) + " minutos da casa.";
   if(termoBloqueado(musica.titulo, musica.canal, c.termosBloqueados))
     return "Essa música está bloqueada pela casa. Escolha outra.";
+  if(contexto === "selecao" && selecaoPix.some(m=>m.videoId === musica.videoId))
+    return "Essa música já está na sua seleção do Pix.";
   const duplicada = estado.pedidos.find(p=>p.videoId===musica.videoId && STATUS_ATIVOS.indexOf(p.status)>=0
     && (estado.modoLocal || p.clienteUid===estado.clienteUid || p.status==="aprovado" || p.status==="tocando"));
   if(duplicada) return "Essa música já está nos pedidos ou na fila.";
+  if(contexto === "selecao" && selecaoPix.length >= MAX_MUSICAS_PIX)
+    return "Limite de 3 músicas no mesmo Pix. Toque em Pagar com Pix ou remova uma da seleção.";
   const meusAtivos = meusPedidos().filter(p=>STATUS_ATIVOS.indexOf(p.status)>=0);
-  if(meusAtivos.length >= 3) return "Você já tem 3 pedidos na fila. Espere um tocar.";
+  const ocupados = meusAtivos.length + (contexto === "selecao" ? selecaoPix.length : 0);
+  if(ocupados >= MAX_MUSICAS_PIX)
+    return "Você já tem 3 pedidos na fila. Espere um tocar.";
   if(c.modo === "pix" && !c.pixChave)
     return "Pix ainda não configurado pela casa. Fale com o caixa.";
   return "";
 }
-async function pedirMusica(musica, origem){
-  const problema = validarPedido(musica);
-  if(problema){ toast(problema); return; }
+function montarPedido(musica, origem, codigo){
   const c = estado.config;
   const statusInicial = c.modo === "gratis"
     ? (c.aprovacaoObrigatoria ? "aguardando_aprovacao" : "aprovado")
     : "aguardando_pagamento";
-  const pedido = {
+  return {
     barId: BAR_ID,
     clienteUid: estado.clienteUid,
     nome: $("cliente-nome").value.trim().slice(0,30),
@@ -1491,16 +1652,90 @@ async function pedirMusica(musica, origem){
     duracaoSeg: Math.min(3600, Math.max(0, Math.round(musica.duracaoSeg||0))),
     origem: origem,
     modo: c.modo,
+    // preço unitário snapshot; no grátis grava 0; regras conferem contra a config
     precoCentavos: c.modo === "gratis" ? 0 : c.precoCentavos,
     status: statusInicial,
-    codigo: gerarCodigo()
+    codigo: codigo || gerarCodigo()
   };
-  // preço snapshot: no modo grátis grava 0; regras conferem contra a config
+}
+function renderizarSelecaoPix(){
+  const caixa = $("selecao-pix");
+  if(!caixa) return;
+  const mostrar = estado.config.modo === "pix" && selecaoPix.length > 0 && visaoAtual === "cliente";
+  caixa.hidden = !mostrar;
+  document.body.classList.toggle("com-selecao", mostrar);
+  if(!mostrar) return;
+  const total = selecaoPix.length * (Number(estado.config.precoCentavos)||0);
+  $("selecao-titulo").textContent = selecaoPix.length + " de 3 músicas";
+  $("selecao-total").textContent = "Total " + formatarPreco(total);
+  $("selecao-lista").innerHTML = selecaoPix.map(function(m,i){
+    return '<li><span class="nome">' + (i+1) + '. ' + esc(m.titulo) + '</span>'
+      + '<button type="button" data-acao="remover-selecao" data-id="' + esc(m.videoId) + '">Remover</button></li>';
+  }).join("");
+  $("selecao-ajuda").textContent = selecaoPix.length >= MAX_MUSICAS_PIX
+    ? "Seleção cheia: pague a soma num Pix só."
+    : "Pode pagar agora ou escolher mais " + (MAX_MUSICAS_PIX - selecaoPix.length) + " e pagar a soma num Pix só.";
+  const btn = $("btn-pagar-pix");
+  btn.disabled = finalizandoPix;
+  btn.textContent = finalizandoPix ? "Criando pedido…" : "Pagar com Pix";
+}
+function adicionarSelecaoPix(musica, origem){
+  const problema = validarPedido(musica, "selecao");
+  if(problema){ toast(problema); return; }
+  selecaoPix.push({
+    videoId: musica.videoId, titulo: musica.titulo, canal: musica.canal,
+    duracaoSeg: musica.duracaoSeg || 0, origem: origem
+  });
+  renderizarSelecaoPix();
+  const total = selecaoPix.length * (Number(estado.config.precoCentavos)||0);
+  toast("Adicionada: " + selecaoPix.length + " de 3 músicas • Total " + formatarPreco(total)
+    + ". Toque em Pagar com Pix ou escolha outra.");
+}
+async function finalizarSelecaoPix(){
+  if(finalizandoPix || !selecaoPix.length) return;
+  if(estado.config.modo !== "pix"){ toast("A cobrança mudou. Confira o modo e tente de novo."); return; }
+  const meusAtivos = meusPedidos().filter(p=>STATUS_ATIVOS.indexOf(p.status)>=0);
+  if(meusAtivos.length + selecaoPix.length > MAX_MUSICAS_PIX){
+    toast("Você já tem pedidos na fila. Espere um tocar para pedir mais.");
+    return;
+  }
+  for(const musica of selecaoPix){
+    const problema = validarPedido(musica, "finalizar");
+    if(problema){ toast(problema); return; }
+  }
+  const codigo = gerarCodigo(); // um código só para o grupo inteiro
+  const pedidos = selecaoPix.map(m=>montarPedido(m, m.origem, codigo));
+  finalizandoPix = true;
+  renderizarSelecaoPix();
+  try{
+    await loja.criarPedidos(pedidos); // lote atômico: tudo ou nada
+    const qtd = pedidos.length;
+    selecaoPix = [];
+    renderizarSelecaoPix();
+    toast(qtd > 1
+      ? "Pedido criado com " + qtd + " músicas. Pague o Pix abaixo e mostre o código no caixa."
+      : "Pedido criado. Pague o Pix abaixo e mostre o código no caixa.");
+    $("meus-pedidos").scrollIntoView({behavior:"smooth", block:"start"});
+  }catch(e){
+    toast(erroSimples(e)); // seleção fica guardada para tentar de novo
+  }finally{
+    finalizandoPix = false;
+    renderizarSelecaoPix();
+  }
+}
+async function pedirMusica(musica, origem){
+  if(estado.config.modo === "pix"){
+    adicionarSelecaoPix(musica, origem);
+    return;
+  }
+  const problema = validarPedido(musica);
+  if(problema){ toast(problema); return; }
+  const pedido = montarPedido(musica, origem);
   try{
     await loja.criarPedido(pedido);
-    if(statusInicial === "aguardando_pagamento")
-      toast(c.modo === "pix" ? "Pedido criado. Pague o Pix abaixo e mostre o código no caixa." : "Pedido criado. Compre a ficha no caixa e mostre o código.");
-    else if(statusInicial === "aguardando_aprovacao")
+    if(pedido.status === "aguardando_pagamento")
+      toast("Pedido criado. Compre a ficha no caixa e mostre o código.");
+    else if(pedido.status === "aguardando_aprovacao")
       toast("Pedido enviado. Aguardando o dono aprovar.");
     else
       toast("Pedido na fila.");
@@ -1585,10 +1820,33 @@ async function acaoPedido(id, patch, mensagem){
     if(mensagem) toast(mensagem);
   }catch(e){ toast(erroSimples(e)); }
 }
+async function acaoPedidos(ids, patch, mensagem){
+  try{
+    await loja.atualizarPedidos(ids, patch);
+    if(mensagem) toast(mensagem);
+  }catch(e){ toast(erroSimples(e)); }
+}
 async function confirmarPagamento(id){
   const destino = estado.config.aprovacaoObrigatoria ? "aguardando_aprovacao" : "aprovado";
-  await acaoPedido(id, {status: destino, _pagou: true},
-    destino === "aprovado" ? "Pagamento confirmado. Música na fila." : "Pagamento confirmado. Agora aprove a música.");
+  const grupo = grupoDoPedido(id); // Pix: confirma o grupo inteiro de uma vez
+  const msg = grupo.length > 1
+    ? (destino === "aprovado"
+        ? "Pix confirmado. As " + grupo.length + " músicas entraram na fila."
+        : "Pix confirmado. Agora aprove as " + grupo.length + " músicas.")
+    : (destino === "aprovado" ? "Pagamento confirmado. Música na fila." : "Pagamento confirmado. Agora aprove a música.");
+  await acaoPedidos(grupo.map(p=>p.id), {status: destino, _pagou: true}, msg);
+}
+async function recusarPedido(id){
+  const grupo = grupoDoPedido(id); // só agrupa Pix aguardando; resto é individual
+  await acaoPedidos(grupo.map(p=>p.id), {status:"recusado"},
+    grupo.length > 1 ? "As " + grupo.length + " músicas foram recusadas." : "Pedido recusado.");
+}
+async function cancelarPedido(id){
+  // cliente cancela só os próprios: grupo Pix inteiro ainda aguardando
+  const grupo = grupoDoPedido(id).filter(p=>p.clienteUid === estado.clienteUid);
+  if(!grupo.length){ toast("Esse pedido não é seu."); return; }
+  await acaoPedidos(grupo.map(p=>p.id), {status:"cancelado"},
+    grupo.length > 1 ? "As " + grupo.length + " músicas foram canceladas." : "Pedido cancelado.");
 }
 async function salvarConfiguracoes(){
   const preco = parsePrecoCentavos($("cfg-preco").value);
@@ -1771,8 +2029,12 @@ document.addEventListener("click", async function(ev){
   }else if(acao === "pedir-catalogo"){
     const m = estado.catalogo.find(x=>x.id===id);
     if(m) pedirMusica(m, "catalogo");
+  }else if(acao === "remover-selecao"){
+    selecaoPix = selecaoPix.filter(m=>m.videoId !== id);
+    renderizarSelecaoPix();
+    toast("Música removida da seleção do Pix.");
   }else if(acao === "cancelar-pedido"){
-    await acaoPedido(id, {status:"cancelado"}, "Pedido cancelado.");
+    await cancelarPedido(id);
   }else if(acao === "copiar-pix"){
     const canvas = document.querySelector('canvas[data-pix-qr="' + CSS.escape(id) + '"]');
     const payload = canvas ? canvas.getAttribute("data-payload") : "";
@@ -1783,7 +2045,7 @@ document.addEventListener("click", async function(ev){
   }else if(acao === "aprovar-pedido"){
     await acaoPedido(id, {status:"aprovado"}, "Música aprovada e na fila.");
   }else if(acao === "recusar-pedido"){
-    await acaoPedido(id, {status:"recusado"}, "Pedido recusado.");
+    await recusarPedido(id);
   }else if(acao === "excluir-catalogo"){
     try{ await loja.excluirCatalogo(id); toast("Música retirada da playlist da casa."); }
     catch(e){ toast(erroSimples(e)); }
@@ -1793,6 +2055,7 @@ $("nav-cliente").addEventListener("click", ()=>trocarVisao("cliente"));
 $("nav-telao").addEventListener("click", ()=>trocarVisao("telao"));
 $("nav-dono").addEventListener("click", ()=>trocarVisao("dono"));
 $("btn-buscar").addEventListener("click", buscarYouTube);
+$("btn-pagar-pix").addEventListener("click", finalizarSelecaoPix);
 $("busca-texto").addEventListener("keydown", function(ev){ if(ev.key==="Enter") buscarYouTube(); });
 $("btn-usar-link").addEventListener("click", usarLink);
 $("btn-iniciar-telao").addEventListener("click", iniciarTelao);
@@ -1882,6 +2145,8 @@ trocarVisao(visaoDaURL(), false);
 window.__pedesom = {
   parsePrecoCentavos, formatarPreco, extrairVideoId, parseDuracaoISO8601,
   crc16CCITT, pixPayload, qrMatriz, termoBloqueado, validarPedido,
+  agruparParaExibir, grupoDoPedido, totalPedidos,
+  getSelecaoPix: function(){ return selecaoPix.slice(); },
   getEstado: function(){ return estado; }
 };
 </script>
