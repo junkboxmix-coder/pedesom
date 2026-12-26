@@ -1,4 +1,4 @@
-# euDj v1.17 — Peça sua música (jukebox do bar/festa)
+# euDj v1.18 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o administrador aprova no caixa e a música toca no telão (YouTube
@@ -20,6 +20,32 @@ fica guardada.
 > sincronizando**. Sem o `firebaseConfig` preenchido, o sistema abre em
 > **modo teste local** (um aparelho só, aviso na tela). Só vira sistema de
 > verdade depois dos passos abaixo, com publicação conferida no link.
+
+## Novidades da v1.18
+
+- **Sem pedidos, toca a playlist da casa (só site):** fila de pedidos
+  aprovados vazia, o telão toca a **playlist da casa** automaticamente,
+  em sequência e sem repetir a mesma em seguida. Com uma música só na
+  playlist, ela repete depois de acabar (não fica aguardando); se essa
+  única der erro no player, o telão aguarda pelo QR em vez de entrar
+  em loop de erro.
+- **Pedido aprovado manda:** chegou pedido aprovado enquanto toca a
+  casa, o telão **interrompe a playlist e entra o pedido** em segundos.
+  Quando a fila de pedidos acaba, a playlist da casa **volta sozinha**,
+  continuando da próxima da sequência, sem recomeçar a interrompida e
+  sem repetir a última do cliente.
+- Playlist cadastrada ou alterada com o telão já aberto também acorda
+  o telão ocioso. No painel, o selo discreto **Playlist da casa**
+  indica que não é pedido de cliente.
+- **Cadastro conferido:** em **Administrador → Playlist da casa**, cole
+  o link do YouTube e toque **Adicionar** (repita para montar a lista;
+  **Excluir** tira da playlist). Termo bloqueado é recusado no cadastro
+  e também fica fora da reprodução. Com a chave da API do YouTube
+  salva, o cadastro confere ainda a duração (respeita o **Tamanho
+  máximo da música**) e se o vídeo pode tocar incorporado; sem a chave,
+  a duração fica desconhecida e quem encerra é o fim do player.
+- Playlist vazia ou só com músicas inelegíveis: telão fica
+  **aguardando pelo QR**, sem replay de pedido encerrado (v1.17).
 
 ## Novidades da v1.17
 
@@ -359,7 +385,10 @@ depois** da atração.
       avança a fila sozinho).
 - [ ] Abrir o telão e tocar **Iniciar telão** antes de abrir a casa
       (o navegador só libera o som depois desse toque).
-- [ ] Playlist da casa cadastrada (toca quando a fila esvazia).
+- [ ] Playlist da casa cadastrada em **Administrador → Playlist da
+      casa** (cole o link do YouTube e toque **Adicionar** para cada
+      música): sem pedidos aprovados ela toca sozinha; pedido aprovado
+      interrompe a casa e, quando a fila acaba, ela volta sozinha.
 - [ ] QR do cliente impresso nas mesas e/ou no telão.
 - [ ] Pedir de **outro celular**, aprovar no caixa, ouvir tocar.
 - [ ] Testar **Pular** e **Pausar pedidos** (pausa durante DJ/cantor).
@@ -426,8 +455,11 @@ depois** da atração.
   card só: **Pix recebido**/**Liberar músicas** confirma o grupo
   inteiro; **Recusar** recusa o grupo. Pula, pausa na atração, limpa o
   histórico. Só o caixa confirma pagamento — cliente nunca marca pago.
-- **Telão:** tocando agora, próximas 3 e QR do cliente. Avança sozinho,
-  obedece o pular do dono e toca a playlist da casa com a fila vazia.
+- **Telão:** tocando agora, lista de espera e QR do cliente. Avança
+  sozinho e obedece o pular do dono. Sem pedidos aprovados, toca a
+  playlist da casa em sequência (selo **Playlist da casa** no painel);
+  pedido aprovado interrompe a casa na hora e, quando a fila de
+  pedidos acaba, a playlist volta sozinha.
 - Duplicada: o sistema bloqueia música já pendente/na fila que o cliente
   enxerga e avisa o dono na aprovação se outra igual estiver nos
   pedidos.

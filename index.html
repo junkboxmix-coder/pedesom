@@ -584,7 +584,7 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
 
       <details class="card">
         <summary>Playlist da casa</summary>
-        <p>Toca quando a fila de pedidos esvazia e aparece para o cliente escolher.</p>
+        <p>Sem pedidos aprovados, o telão toca esta playlist automaticamente. Chegou pedido aprovado, ele interrompe a casa; quando a fila acaba, a playlist volta sozinha. Também aparece para o cliente escolher.</p>
         <label for="catalogo-link">Link do YouTube</label>
         <div class="linha-busca">
           <input type="text" id="catalogo-link" autocomplete="off" placeholder="youtube.com/watch?v=…">
@@ -614,13 +614,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.17 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.18 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.17 — Peça sua música (jukebox do bar/festa)
+   euDj v1.18 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -638,7 +638,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.17";
+const VERSAO = "1.18";
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
@@ -1249,6 +1249,7 @@ async function criarLojaFirebase(){
       }
       estado.pronto = true;
       renderizarTudo();
+      telaoAoMudarFila(); // v1.18: limite/bloqueio novo vale p/ playlist da casa
     }, function(){ toast("Não consegui ler a configuração. Confira internet e regras publicadas."); }));
     // bootstrap: só para saber se já existe administrador
     pararListeners.push(F.onSnapshot(F.doc(db,"config","bootstrap"), function(snap){
@@ -1262,6 +1263,7 @@ async function criarLojaFirebase(){
         estado.catalogo = snap.docs.map(d=>Object.assign({id:d.id}, d.data()))
           .sort((a,b)=>(a.ordem||0)-(b.ordem||0));
         renderizarCatalogo();
+        telaoAoMudarFila(); // v1.18: playlist chegou/mudou: telão ocioso começa a casa
       }, function(){}));
     ligarPedidos();
   }
@@ -1927,9 +1929,11 @@ function renderizarTelao(){
   if(tocando && telaoPedidoEncerrado(tocando.id)) tocando = null;
   const fila = filaAprovada();
   const atual = telaoAtual; // {videoId,titulo,canal,origemPedidoId} ou null
-  $("telao-selo").textContent = estado.config.pedidosPausados
-    ? "Pedidos pausados — atração no palco"
-    : (atual ? (atual.pedidoId ? "Pedido da fila" : "Playlist da casa") : "Aguardando");
+  $("telao-selo").textContent = atual && !atual.pedidoId
+    ? "Playlist da casa"
+    : (estado.config.pedidosPausados
+      ? "Pedidos pausados — atração no palco"
+      : (atual ? "Pedido da fila" : "Aguardando"));
   $("telao-tocando").textContent = atual ? atual.titulo : (tocando ? tocando.titulo : "Nada tocando agora");
   $("telao-detalhe").textContent = atual ? (atual.canal || "")
     : (tocando ? "" : "Peça sua música pelo QR.");
@@ -2446,14 +2450,42 @@ async function adicionarAoCatalogo(){
   const id = extrairVideoId($("catalogo-link").value);
   if(!id){ toast("Link inválido. Cole o link completo do vídeo."); return; }
   if(estado.catalogo.some(c=>c.videoId===id)){ toast("Essa música já está na playlist da casa."); return; }
-  let titulo = "Vídeo do YouTube", canal = "";
+  let titulo = "Vídeo do YouTube", canal = "", duracaoSeg = 0;
   try{
     const resp = await fetch("https://www.youtube.com/oembed?url="
       + encodeURIComponent("https://www.youtube.com/watch?v=" + id) + "&format=json");
     if(resp.ok){ const d = await resp.json(); titulo = d.title || titulo; canal = d.author_name || ""; }
   }catch(e){}
+  // v1.18: com chave da API, conferir duração e incorporação já no
+  // cadastro. Sem chave, duração fica desconhecida (0) e o telão usa o
+  // relógio do player; termo bloqueado é conferido sempre, abaixo.
+  if(estado.config.youtubeApiKey){
+    try{
+      const url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id="
+        + encodeURIComponent(id) + "&key=" + encodeURIComponent(estado.config.youtubeApiKey);
+      const resp = await fetch(url);
+      if(resp.ok){
+        const d = await resp.json();
+        const v = (d.items || [])[0];
+        if(v){
+          titulo = (v.snippet && v.snippet.title) || titulo;
+          canal = (v.snippet && v.snippet.channelTitle) || canal;
+          duracaoSeg = parseDuracaoISO8601(v.contentDetails && v.contentDetails.duration);
+          if(v.status && v.status.embeddable === false){
+            toast("Esse vídeo não pode tocar incorporado no telão. Escolha outro."); return;
+          }
+        }
+      }
+    }catch(e){/* sem detalhe: segue com título do oEmbed */}
+  }
+  if(termoBloqueado(titulo, canal, estado.config.termosBloqueados)){
+    toast("Essa música está bloqueada pelos termos da casa."); return;
+  }
+  if(duracaoSeg && estado.config.duracaoMaxSeg && duracaoSeg > estado.config.duracaoMaxSeg){
+    toast("Essa música passa do limite de " + Math.round(estado.config.duracaoMaxSeg/60) + " minutos da casa."); return;
+  }
   try{
-    await loja.adicionarCatalogo({videoId:id, titulo:String(titulo).slice(0,120), canal:String(canal).slice(0,80), duracaoSeg:0});
+    await loja.adicionarCatalogo({videoId:id, titulo:String(titulo).slice(0,120), canal:String(canal).slice(0,80), duracaoSeg:duracaoSeg});
     $("catalogo-link").value = "";
     toast("Música adicionada à playlist da casa.");
   }catch(e){ toast(erroSimples(e)); }
@@ -2498,6 +2530,45 @@ let telaoAvancandoDesde = 0, trocandoDesde = 0; // v1.15: vigia de flag presa
    a tocá-lo neste aparelho. */
 let telaoEncerrados = {}; // pedidoId -> "pendente" | "confirmado"
 let telaoUltimoVideoCasa = null; // playlist da casa também não repete em sequência
+let telaoVideosCasaErro = {}; // vídeo da casa que deu erro neste telão: pular, sem loop
+/* v1.18: sem pedidos aprovados, a playlist da casa toca sozinha.
+   Elegível = ativa, link válido, fora dos termos bloqueados e, quando
+   a duração é conhecida, dentro do tamanho máximo da casa. Duração
+   desconhecida (cadastro sem chave da API) toca e quem encerra é o
+   fim/relógio do player. */
+function playlistCasaElegivel(){
+  return (estado.catalogo || []).filter(function(item){
+    return item && item.ativo !== false && VIDEO_ID_RE.test(item.videoId || "")
+      && !telaoVideosCasaErro[item.videoId]
+      && !termoBloqueado(item.titulo, item.canal, estado.config.termosBloqueados)
+      && !(item.duracaoSeg && estado.config.duracaoMaxSeg
+           && item.duracaoSeg > estado.config.duracaoMaxSeg);
+  });
+}
+function proximaMusicaCasa(){
+  const lista = playlistCasaElegivel();
+  if(!lista.length) return null;
+  if(lista.length === 1){
+    indicePlaylistCasa = 1;
+    return lista[0]; // uma só: repete após acabar, nunca trava aguardando
+  }
+  let inicio = indicePlaylistCasa % lista.length;
+  const posUltima = lista.findIndex(item=>item.videoId === telaoUltimoVideoCasa);
+  if(posUltima >= 0) inicio = (posUltima + 1) % lista.length;
+  for(let i=0;i<lista.length;i++){
+    const pos = (inicio + i) % lista.length;
+    if(lista[pos].videoId !== telaoUltimoVideoCasa){
+      indicePlaylistCasa = pos + 1;
+      return lista[pos];
+    }
+  }
+  return null;
+}
+function telaoTocarCasa(){
+  const item = proximaMusicaCasa();
+  if(!item) return false;
+  return telaoTocar(item.videoId, item.titulo, item.canal, null, true);
+}
 function telaoPedidoEncerrado(pedidoId){
   return !!(pedidoId && telaoEncerrados[pedidoId]);
 }
@@ -2622,15 +2693,24 @@ async function iniciarTelao(){
   if(telaoVigiaTimer) clearInterval(telaoVigiaTimer);
   telaoVigiaTimer = setInterval(telaoVigia, 1000);
 }
-function telaoTocar(videoId, titulo, canal, pedidoId){
+function telaoTocar(videoId, titulo, canal, pedidoId, permitirRepetirCasa){
   if(telaoPedidoEncerrado(pedidoId)) return false; // v1.17: nunca repete
-  if(!pedidoId && videoId && videoId === telaoUltimoVideoCasa) return false;
+  if(!pedidoId && videoId && videoId === telaoUltimoVideoCasa && !permitirRepetirCasa) return false;
   // mesma música já carregada (listener + fim do avanço chamando juntos):
   // não recarregar, senão a próxima recomeça do zero
   if(telaoAtual && ((pedidoId && telaoAtual.pedidoId === pedidoId)
       || (!pedidoId && !telaoAtual.pedidoId && telaoAtual.videoId === videoId)))
     return true;
-  if(pedidoId) telaoUltimoVideoCasa = null;
+  if(!pedidoId){
+    // outra música da casa tocou: erro antigo pode ser tentado de novo
+    // mais tarde na sequência (erro pode ser passageiro). Se era a única,
+    // nada tocou no meio e ela continua fora: sem loop de erro.
+    Object.keys(telaoVideosCasaErro).forEach(function(v){
+      if(v !== videoId) delete telaoVideosCasaErro[v];
+    });
+  }
+  // não apagar a última da casa ao tocar pedido: quando a fila acabar,
+  // a playlist continua da próxima, sem recomeçar a interrompida
   if(telaoTravadoObsoletoPara(pedidoId || null)) telaoLimparTravadoEAviso();
   const pedido = pedidoId ? estado.pedidos.find(p=>p.id===pedidoId) : null;
   const daCasa = !pedidoId ? estado.catalogo.find(c=>c.videoId===videoId) : null;
@@ -2656,8 +2736,9 @@ function telaoVigia(){
     telaoTentarAvancar();
     return;
   }
-  if(!telaoAtual && !telaoAvancando && !telaoTravado && filaAprovada().length){
-    telaoProxima(); return; // v1.17: aprovado novo entra sozinho
+  if(!telaoAtual && !telaoAvancando && !telaoTravado
+      && (filaAprovada().length || playlistCasaElegivel().length)){
+    telaoProxima(); return; // aprovado novo entra; sem pedido, toca a casa
   }
   if(!telaoAtual || telaoAvancando || telaoTravado) return;
   let atual = 0, total = 0, estadoPlayer = -1;
@@ -2747,18 +2828,9 @@ async function telaoProxima(){
         return;
       }
     }
-    // fila vazia: playlist da casa, sem repetir a mesma em sequência;
-    // casa com uma música só não entra em loop: fica aguardando pedido
-    if(estado.catalogo.length){
-      for(let i=0;i<estado.catalogo.length;i++){
-        const item = estado.catalogo[indicePlaylistCasa % estado.catalogo.length];
-        indicePlaylistCasa++;
-        if(item.videoId !== telaoUltimoVideoCasa){
-          telaoTocar(item.videoId, item.titulo, item.canal, null);
-          return;
-        }
-      }
-    }
+    // fila de pedidos vazia: playlist da casa automática, em sequência,
+    // sem repetir a mesma em seguida (com uma só, repete após acabar)
+    if(telaoTocarCasa()) return;
     telaoAtual = null;
     telaoLimparTravadoEAviso();
     renderizarTelao();
@@ -2775,7 +2847,10 @@ async function telaoTerminou(comErro){
   // Player parado e painel limpo: mesmo se o avanço falhar e o retry
   // demorar, o vídeo encerrado não volta a tocar (sem replay).
   if(atual.pedidoId) telaoMarcarEncerrado(atual.pedidoId, false);
-  else telaoUltimoVideoCasa = atual.videoId;
+  else{
+    telaoUltimoVideoCasa = atual.videoId;
+    if(comErro) telaoVideosCasaErro[atual.videoId] = true;
+  }
   telaoAtual = null;
   telaoPararPlayer();
   renderizarTelao();
@@ -2867,10 +2942,32 @@ async function telaoTentarAvancar(){
   else telaoProxima();
 }
 function telaoAoMudarFila(){
+  // vídeo da casa removido do cadastro limpa o erro lembrado: se o
+  // administrador cadastrar de novo, ele pode tocar outra vez
+  Object.keys(telaoVideosCasaErro).forEach(function(videoId){
+    if(!(estado.catalogo || []).some(item=>item.videoId === videoId))
+      delete telaoVideosCasaErro[videoId];
+  });
   renderizarGateTelao();
   if(!telaoIniciado || !ytPronto) { renderizarTelao(); return; }
   let tocando = pedidoTocando();
   const fila = filaAprovada();
+  // v1.18: pedido aprovado manda. Tocando playlist da casa e chegou
+  // pedido (aprovado esperando ou já promovido), interrompe a casa na
+  // hora e o pedido entra; quando a fila acabar, a casa volta sozinha
+  // a partir da próxima da sequência. Casa que saiu da playlist ou
+  // ficou inelegível (bloqueio/duração) também sai do telão.
+  if(telaoAtual && !telaoAtual.pedidoId && !telaoAvancando){
+    const casaAindaElegivel = playlistCasaElegivel()
+      .some(item=>item.videoId === telaoAtual.videoId);
+    if((tocando && !telaoPedidoEncerrado(tocando.id)) || fila.length || !casaAindaElegivel){
+      telaoUltimoVideoCasa = telaoAtual.videoId;
+      telaoAtual = null;
+      telaoPararPlayer();
+      telaoProxima();
+      return;
+    }
+  }
   // v1.17: listener atrasado mostrando a música que já acabou aqui
   // não ressuscita o vídeo; confirmado = segue o fluxo sem ela
   if(tocando && telaoPedidoEncerrado(tocando.id)
