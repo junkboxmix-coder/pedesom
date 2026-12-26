@@ -25,7 +25,11 @@ body{
   -webkit-text-size-adjust:100%;
 }
 .wrap{max-width:620px;margin:0 auto;padding:0 14px 90px}
-header.topo{padding:20px 0 6px;text-align:center}
+header.topo{position:relative;padding:20px 58px 6px;text-align:center}
+.btn-engrenagem{position:absolute;top:14px;right:0;width:48px;height:48px;padding:0;border-radius:14px;border:1px solid var(--linha);background:var(--card);color:var(--ouro2);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.btn-engrenagem svg{width:29px;height:29px;flex:0 0 auto}
+.btn-engrenagem:focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
+.btn-engrenagem[hidden]{display:none}
 .logo{display:flex;align-items:center;justify-content:center;gap:12px;font-size:42px;font-weight:900;letter-spacing:.5px;line-height:1.05;color:#fff}
 .logo .dj{color:#00dcff}
 .logo-eq{height:46px;width:auto;flex:0 0 auto}
@@ -162,15 +166,16 @@ body.modo-telao .selecao-pix{display:none!important}
 .selecao-lista button{flex:0 0 auto;min-height:48px;padding:8px 14px;border-radius:10px;border:1px solid var(--vermelho);background:#33120f;color:#ffb3a8;font-size:15px;font-weight:800;cursor:pointer}
 .selecao-ajuda{margin:0 0 10px;color:var(--suave);font-size:15px;text-align:center}
 .estado-vazio{color:var(--suave);text-align:center;padding:18px 8px}
-/* ---- v1.7: fila visível no cliente, compacta e com rolagem própria ---- */
+/* ---- v1.7/v1.8: fila visível no cliente, sem textos colidindo ---- */
 .fila-cliente{display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:330px;overflow-y:auto;overscroll-behavior:contain}
-.fila-linha{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;
+.fila-linha{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:10px;
   background:var(--card2);border:1px solid var(--linha);border-radius:12px;padding:9px 12px}
 .fila-linha .pos{font-weight:900;color:var(--ouro2);text-align:center;font-size:15px}
-.fila-linha .titulo{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fila-linha .quem{color:var(--suave);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32vw}
-.fila-linha.tocando{border-color:var(--verde);background:#12241a}
-.fila-linha.tocando .pos{color:var(--verde);font-size:12px;letter-spacing:.4px}
+.fila-linha .fila-info{min-width:0}
+.fila-linha .titulo{display:block;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila-linha .quem{display:block;color:var(--suave);font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila-linha.tocando{grid-template-columns:minmax(0,1fr);gap:5px;border-color:var(--verde);background:#12241a}
+.fila-linha.tocando .pos{justify-self:start;padding:2px 9px;border:1px solid var(--verde);border-radius:999px;color:var(--verde);font-size:11px;letter-spacing:.8px;line-height:1.35}
 .status{font-weight:800}
 .status.aguardando_pagamento{color:var(--azul)}
 .status.aguardando_liberacao{color:var(--ouro2)}
@@ -313,6 +318,7 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
 <body>
 <div class="wrap" id="wrap">
   <header class="topo">
+    <button type="button" class="btn-engrenagem" id="btn-engrenagem" aria-label="Administrador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg></button>
     <div class="logo"><svg class="logo-eq" viewBox="0 0 101 80" role="img" aria-label="euDj"><rect x="0" y="46" width="13" height="34" rx="6.5" fill="#00dcff"/><rect x="22" y="21" width="13" height="59" rx="6.5" fill="#785aff"/><rect x="44" y="0" width="13" height="80" rx="6.5" fill="#ff3cbe"/><rect x="66" y="28" width="13" height="52" rx="6.5" fill="#ffaa28"/><rect x="88" y="43" width="13" height="37" rx="6.5" fill="#00e6a0"/></svg><span>eu<span class="dj">Dj</span></span></div>
     <div class="logo-sub">Peça sua música pelo celular</div>
     <div class="nome-bar" id="nome-bar-topo">VIP Conveniência</div>
@@ -351,7 +357,7 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
         <input type="text" id="busca-texto" maxlength="80" autocomplete="off" placeholder="Nome da música">
         <button type="button" class="btn" id="btn-buscar">Buscar</button>
       </div>
-      <p id="busca-aviso"></p>
+      <p id="busca-aviso" hidden></p>
       <div class="lista" id="busca-resultados"></div>
       <label for="link-youtube">Ou cole o link do YouTube</label>
       <div class="linha-busca">
@@ -557,13 +563,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.7 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.8 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.7 — Peça sua música (jukebox do bar/festa)
+   euDj v1.8 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -581,7 +587,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.7";
+const VERSAO = "1.8";
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
@@ -1457,6 +1463,8 @@ function trocarVisao(nome, atualizarEndereco){
   // v1.7: cliente não vê navegação; telão só pelo endereço/telao.html.
   // A barra só aparece no administrador (Cliente/Administrador).
   $("nav-visoes").hidden = nome !== "dono";
+  // v1.8: engrenagem discreta só no cliente, leva ao administrador.
+  $("btn-engrenagem").hidden = nome !== "cliente";
   $("nav-cliente").classList.toggle("ativo", false);
   $("nav-dono").classList.toggle("ativo", nome === "dono");
   document.body.classList.toggle("modo-telao", nome==="telao");
@@ -1499,9 +1507,11 @@ function renderizarTudo(){
   document.title = "euDj — " + (estado.config.nomeBar || "Peça sua música");
   $("selo-modo").textContent = estado.configExiste || estado.modoLocal ? textoModo() : "Aguardando o administrador configurar";
   $("texto-pausado").hidden = !estado.config.pedidosPausados;
+  // v1.8: sem legenda embaixo da busca; aviso só se a busca estiver desligada.
   $("busca-aviso").textContent = estado.config.youtubeApiKey
-    ? "Toque em Buscar. A busca só acontece quando você toca, para economizar a cota."
+    ? ""
     : "Busca desligada por enquanto: cole o link do YouTube ou escolha na playlist da casa.";
+  $("busca-aviso").hidden = ! $("busca-aviso").textContent;
   renderizarCatalogo();
   renderizarSelecaoPix();
   renderizarPedidos();
@@ -1794,13 +1804,15 @@ function renderizarFilaCliente(){
   let html = "";
   if(tocando){
     html += '<div class="fila-linha tocando"><span class="pos">TOCANDO</span>'
-      + '<span class="titulo">' + esc(tocando.titulo) + '</span>'
-      + '<span class="quem">' + esc(quemPedido(tocando)) + '</span></div>';
+      + '<span class="fila-info"><span class="titulo">' + esc(tocando.titulo) + '</span>'
+      + (quemPedido(tocando) ? '<span class="quem">' + esc(quemPedido(tocando)) + '</span>' : '')
+      + '</span></div>';
   }
   html += fila.map(function(p,i){
     return '<div class="fila-linha"><span class="pos">' + (i+1) + '</span>'
-      + '<span class="titulo">' + esc(p.titulo) + '</span>'
-      + '<span class="quem">' + esc(quemPedido(p)) + '</span></div>';
+      + '<span class="fila-info"><span class="titulo">' + esc(p.titulo) + '</span>'
+      + (quemPedido(p) ? '<span class="quem">' + esc(quemPedido(p)) + '</span>' : '')
+      + '</span></div>';
   }).join("");
   caixa.innerHTML = html;
 }
@@ -2507,6 +2519,7 @@ document.addEventListener("click", async function(ev){
 });
 $("nav-cliente").addEventListener("click", ()=>trocarVisao("cliente"));
 $("nav-dono").addEventListener("click", ()=>trocarVisao("dono"));
+$("btn-engrenagem").addEventListener("click", ()=>trocarVisao("dono"));
 $("btn-buscar").addEventListener("click", buscarYouTube);
 $("btn-pagar-pix").addEventListener("click", function(){ finalizarSelecaoPix("pix"); });
 $("btn-pagar-dinheiro").addEventListener("click", function(){ finalizarSelecaoPix("dinheiro"); });

@@ -1,4 +1,4 @@
-# euDj v1.7 — Peça sua música (jukebox do bar/festa)
+# euDj v1.8 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o administrador aprova no caixa e a música toca no telão (YouTube
@@ -19,6 +19,20 @@ fica guardada.
 > sincronizando**. Sem o `firebaseConfig` preenchido, o sistema abre em
 > **modo teste local** (um aparelho só, aviso na tela). Só vira sistema de
 > verdade depois dos passos abaixo, com publicação conferida no link.
+
+## Novidades da v1.8
+
+- **Fila da festa sem textos colidindo:** o selo **TOCANDO** virou uma
+  etiqueta acima do título (antes ele espremia o nome da música no
+  celular). Título em 1 linha com reticências e nome/mesa embaixo dele,
+  sem sobreposição nas linhas numeradas também.
+- **Busca sem legenda:** saiu o texto "Toque em Buscar…" debaixo do campo
+  de busca. O aviso só aparece se a busca estiver desligada.
+- **Engrenagem no cliente:** ícone de engrenagem no canto superior
+  direito da tela do cliente, sem texto, que abre a tela do
+  **Administrador** (#dono). A barra de navegação continua escondida no
+  cliente.
+- Sem mudança nas regras do Firestore: publicar só o site.
 
 ## Novidades da v1.7
 
