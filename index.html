@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PedeSom — Jukebox do Bar</title>
-<meta name="description" content="Peça sua música pelo celular e veja a fila no telão.">
+<title>euDj — Peça sua música</title>
+<meta name="description" content="euDj — peça sua música pelo celular e veja a fila no telão.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20128%20128%27%3E%3Crect%20width%3D%27128%27%20height%3D%27128%27%20rx%3D%2728%27%20fill%3D%27%230b0b0d%27%2F%3E%3Cg%20transform%3D%27translate%2817%2C30%29%20scale%280.93%29%27%3E%3Crect%20x%3D%220%22%20y%3D%2246%22%20width%3D%2213%22%20height%3D%2234%22%20rx%3D%226.5%22%20fill%3D%22%2300dcff%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2221%22%20width%3D%2213%22%20height%3D%2259%22%20rx%3D%226.5%22%20fill%3D%22%23785aff%22%2F%3E%3Crect%20x%3D%2244%22%20y%3D%220%22%20width%3D%2213%22%20height%3D%2280%22%20rx%3D%226.5%22%20fill%3D%22%23ff3cbe%22%2F%3E%3Crect%20x%3D%2266%22%20y%3D%2228%22%20width%3D%2213%22%20height%3D%2252%22%20rx%3D%226.5%22%20fill%3D%22%23ffaa28%22%2F%3E%3Crect%20x%3D%2288%22%20y%3D%2243%22%20width%3D%2213%22%20height%3D%2237%22%20rx%3D%226.5%22%20fill%3D%22%2300e6a0%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style>
 :root{
   --bg:#0b0b0d; --bg2:#141317; --card:#1b1a20; --card2:#222129;
@@ -25,8 +26,9 @@ body{
 }
 .wrap{max-width:620px;margin:0 auto;padding:0 14px 90px}
 header.topo{padding:20px 0 6px;text-align:center}
-.logo{font-size:34px;font-weight:900;letter-spacing:.5px;line-height:1.05}
-.logo .ouro{color:var(--ouro)}
+.logo{display:flex;align-items:center;justify-content:center;gap:12px;font-size:42px;font-weight:900;letter-spacing:.5px;line-height:1.05;color:#fff}
+.logo .dj{color:#00dcff}
+.logo-eq{height:46px;width:auto;flex:0 0 auto}
 .logo-sub{color:var(--suave);font-size:15px;margin-top:4px}
 .nome-bar{font-size:20px;font-weight:800;color:var(--ouro2);margin-top:8px}
 .aviso-modo{
@@ -140,8 +142,9 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
   transition:transform .25s ease;
 }
 .telao-painel.recolhido{transform:translateX(-106%)}
-.telao-marca{font-size:26px;font-weight:900;line-height:1.05}
-.telao-marca .ouro{color:var(--ouro)}
+.telao-marca{display:flex;align-items:center;gap:9px;font-size:30px;font-weight:900;line-height:1.05;color:#fff}
+.telao-marca .dj{color:#00dcff}
+.telao-eq{height:32px;width:auto;flex:0 0 auto}
 .telao-bar{color:var(--ouro2);font-weight:800;font-size:17px;margin-top:2px}
 .telao-rotulo{color:var(--suave);font-size:13px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;margin:6px 0 0}
 .tocando-agora{font-size:25px;font-weight:900;line-height:1.2;overflow-wrap:anywhere}
@@ -212,13 +215,16 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
   #imprimir-qr{display:block!important}
 }
 #imprimir-qr{display:none;text-align:center;color:#000}
+.imprimir-logo{display:flex;align-items:center;justify-content:center;gap:10px;font-size:38px;font-weight:900;color:#111}
+.imprimir-logo .dj{color:#0099b8}
+.imprimir-eq{height:40px;width:auto}
 </style>
 </head>
 <body>
 <div class="wrap" id="wrap">
   <header class="topo">
-    <div class="logo">Pede<span class="ouro">Som</span></div>
-    <div class="logo-sub">Jukebox do Bar — peça sua música pelo celular</div>
+    <div class="logo"><svg class="logo-eq" viewBox="0 0 101 80" role="img" aria-label="euDj"><rect x="0" y="46" width="13" height="34" rx="6.5" fill="#00dcff"/><rect x="22" y="21" width="13" height="59" rx="6.5" fill="#785aff"/><rect x="44" y="0" width="13" height="80" rx="6.5" fill="#ff3cbe"/><rect x="66" y="28" width="13" height="52" rx="6.5" fill="#ffaa28"/><rect x="88" y="43" width="13" height="37" rx="6.5" fill="#00e6a0"/></svg><span>eu<span class="dj">Dj</span></span></div>
+    <div class="logo-sub">Peça sua música pelo celular</div>
     <div class="nome-bar" id="nome-bar-topo">VIP Conveniência</div>
     <div class="aviso-modo" id="aviso-modo" hidden>Modo teste local — ainda não sincroniza aparelhos</div>
   </header>
@@ -289,7 +295,7 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
       </div>
       <aside class="telao-painel" id="telao-painel" aria-label="Fila e QR do cliente">
         <div>
-          <div class="telao-marca">Pede<span class="ouro">Som</span></div>
+          <div class="telao-marca"><svg class="telao-eq" viewBox="0 0 101 80" role="img" aria-label="euDj"><rect x="0" y="46" width="13" height="34" rx="6.5" fill="#00dcff"/><rect x="22" y="21" width="13" height="59" rx="6.5" fill="#785aff"/><rect x="44" y="0" width="13" height="80" rx="6.5" fill="#ff3cbe"/><rect x="66" y="28" width="13" height="52" rx="6.5" fill="#ffaa28"/><rect x="88" y="43" width="13" height="37" rx="6.5" fill="#00e6a0"/></svg><span>eu<span class="dj">Dj</span></span></div>
           <div class="telao-bar" id="nome-bar-telao">VIP Conveniência</div>
         </div>
         <div>
@@ -315,7 +321,7 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
         <button type="button" id="btn-sair-telao">Sair</button>
       </div>
       <div class="iniciar-telao" id="iniciar-telao-caixa">
-        <div class="tocando-agora">Telão PedeSom</div>
+        <div class="tocando-agora">Telão euDj</div>
         <p style="color:var(--suave);margin:0">Toque para começar. O navegador só libera o som depois desse toque.</p>
         <button type="button" class="btn" id="btn-iniciar-telao">Iniciar telão</button>
       </div>
@@ -421,22 +427,23 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
   </section>
 
   <div id="imprimir-qr">
-    <h1 id="imprimir-nome">PedeSom</h1>
+    <div class="imprimir-logo"><svg class="imprimir-eq" viewBox="0 0 101 80" role="img" aria-label="euDj"><rect x="0" y="46" width="13" height="34" rx="6.5" fill="#00dcff"/><rect x="22" y="21" width="13" height="59" rx="6.5" fill="#785aff"/><rect x="44" y="0" width="13" height="80" rx="6.5" fill="#ff3cbe"/><rect x="66" y="28" width="13" height="52" rx="6.5" fill="#ffaa28"/><rect x="88" y="43" width="13" height="37" rx="6.5" fill="#00e6a0"/></svg><span>eu<span class="dj">Dj</span></span></div>
+    <h1 id="imprimir-nome">euDj</h1>
     <p>Peça sua música pelo celular</p>
     <canvas id="qr-cliente-print" width="420" height="420"></canvas>
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">PedeSom v1.2 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.3 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   PedeSom v1.2 — Jukebox do Bar
+   euDj v1.3 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
-   PedeSom (veja README-INSTALACAO.md). O firebaseConfig web
+   euDj (veja README-INSTALACAO.md). O firebaseConfig web
    identifica o projeto, não é senha. NUNCA cole aqui token,
    senha ou chave privada.
    Sem config preenchida, o sistema abre em MODO TESTE LOCAL
@@ -451,7 +458,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.2";
+const VERSAO = "1.3";
 
 /* ---------------- utilidades puras ---------------- */
 function esc(s){
@@ -1073,7 +1080,7 @@ async function criarLojaFirebase(){
       const admin = await conferirAdmin(cred.user.uid);
       if(!admin){
         await authMod.signOut(auth);
-        throw new Error("Esta conta não é administradora do PedeSom.");
+        throw new Error("Esta conta não é administradora do euDj.");
       }
     },
     criarPrimeiroAdmin: async function(email, senha){
@@ -1204,9 +1211,9 @@ function textoModo(){
 }
 function renderizarTudo(){
   $("aviso-modo").hidden = !estado.modoLocal;
-  $("nome-bar-topo").textContent = estado.config.nomeBar || "PedeSom";
-  $("nome-bar-telao").textContent = estado.config.nomeBar || "PedeSom";
-  document.title = "PedeSom — " + (estado.config.nomeBar || "Jukebox do Bar");
+  $("nome-bar-topo").textContent = estado.config.nomeBar || "euDj";
+  $("nome-bar-telao").textContent = estado.config.nomeBar || "euDj";
+  document.title = "euDj — " + (estado.config.nomeBar || "Peça sua música");
   $("selo-modo").textContent = estado.configExiste || estado.modoLocal ? textoModo() : "Aguardando o dono configurar";
   $("texto-pausado").hidden = !estado.config.pedidosPausados;
   $("busca-aviso").textContent = estado.config.youtubeApiKey
@@ -1369,7 +1376,7 @@ function desenharQRs(){
   $("link-cliente-telao").textContent = link;
   $("link-cliente-dono").textContent = link;
   $("imprimir-link").textContent = link;
-  $("imprimir-nome").textContent = estado.config.nomeBar || "PedeSom";
+  $("imprimir-nome").textContent = estado.config.nomeBar || "euDj";
 }
 let configFormPreenchido = false;
 function renderizarDono(){
@@ -1560,7 +1567,7 @@ async function salvarConfiguracoes(){
     .map(t=>t.slice(0,40));
   const cfg = {
     barId: BAR_ID,
-    nomeBar: $("cfg-nome").value.trim().slice(0,60) || "PedeSom",
+    nomeBar: $("cfg-nome").value.trim().slice(0,60) || "euDj",
     modo: modo,
     precoCentavos: preco,
     aprovacaoObrigatoria: $("cfg-aprovacao").checked,

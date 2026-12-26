@@ -1,9 +1,11 @@
-# PedeSom v1.2 — Jukebox do Bar
+# euDj v1.3 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o dono aprova no caixa e a música toca no telão (YouTube
 incorporado, sem baixar nada). Três visões só, cada uma com endereço direto: **#cliente**, **#telao** e
-**#dono** (ex.: `.../pedesom/#telao`). O QR do cliente já aponta para
+**#dono** (ex.: `.../pedesom/#telao`). O sistema se chama **euDj**, mas o
+endereço continua `/pedesom/` de propósito, para não quebrar QR já impresso.
+O QR do cliente já aponta para
 `#cliente`. No telão, o vídeo ocupa a tela inteira na horizontal, com
 painel sobreposto à esquerda (tocando agora, lista de espera e QR) e
 botões **Tela cheia**, **Ocultar painel** e **Sair**.
@@ -50,8 +52,8 @@ Faça com calma, na ordem. Não divulgue o link antes do passo 7
 ### 1. Criar o projeto Firebase próprio
 
 1. Abra `console.firebase.google.com` e entre com a conta Google que vai
-   ser dona do PedeSom. **Projeto próprio, separado** dos outros sistemas.
-2. **Adicionar projeto** → nome sugerido: `pedesom-jukebox`.
+   ser dona do euDj. **Projeto próprio, separado** dos outros sistemas.
+2. **Adicionar projeto** → nome sugerido: `eudj-jukebox`.
 3. Google Analytics: pode desligar (não precisa).
 
 ### 2. Criar o banco Firestore
@@ -69,7 +71,7 @@ Faça com calma, na ordem. Não divulgue o link antes do passo 7
 ### 4. Registrar o app Web e colar o firebaseConfig
 
 1. Na página inicial do projeto: ícone **`</>` (Web)** → apelido
-   `pedesom-web` → registrar.
+   `eudj-web` → registrar.
 2. O console mostra um bloco `firebaseConfig` com `apiKey`, `authDomain`,
    `projectId` etc.
 3. Abra o `index.html`, ache no topo do script o bloco marcado
