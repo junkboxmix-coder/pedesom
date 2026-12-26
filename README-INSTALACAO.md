@@ -1,7 +1,7 @@
-# euDj v1.6 — Peça sua música (jukebox do bar/festa)
+# euDj v1.7 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
-pelo celular, o dono aprova no caixa e a música toca no telão (YouTube
+pelo celular, o administrador aprova no caixa e a música toca no telão (YouTube
 incorporado, sem baixar nada). Três visões só, cada uma com endereço direto: **#cliente**, **#telao** e
 **#dono** (ex.: `.../pedesom/#telao`). O sistema se chama **euDj**, mas o
 endereço continua `/pedesom/` de propósito, para não quebrar QR já impresso.
@@ -12,13 +12,32 @@ botões **Tela cheia**, **Ocultar painel** e **Sair**.
 
 Primeiro uso pensado: festa na **VIP Conveniência** — o jukebox toca
 **antes, no intervalo e depois** da atração. Ele **não substitui DJ nem
-cantor**: durante a atração, o dono toca em **Pausar pedidos** e a fila
+cantor**: durante a atração, o administrador toca em **Pausar pedidos** e a fila
 fica guardada.
 
 > Estado desta entrega: **pronto localmente, não publicado e não
 > sincronizando**. Sem o `firebaseConfig` preenchido, o sistema abre em
 > **modo teste local** (um aparelho só, aviso na tela). Só vira sistema de
 > verdade depois dos passos abaixo, com publicação conferida no link.
+
+## Novidades da v1.7
+
+- **Cliente sem navegação:** a tela do cliente não mostra botões de Telão
+  nem de Administrador. Telão abre só pelo endereço **#telao** (ou
+  `telao.html` na TV) e o administrador só pelo **#dono** — guarde os dois
+  nos favoritos dos aparelhos da casa. Na tela do administrador aparece
+  uma barra simples **Cliente / Administrador** para conferir a tela do
+  cliente; o telão continua sem navegação.
+- **"Dono" virou "Administrador"** em toda a tela (o endereço continua
+  **#dono** para não quebrar atalhos).
+- **Fila visível no cliente:** seção **Fila da festa** logo depois da
+  busca, com a música tocando em destaque e todas as aprovadas na ordem
+  (posição, título e nome/mesa), atualizando ao vivo. Lista compacta com
+  rolagem própria para não empurrar o resto da tela.
+- **Telão enxuto:** painel esquerdo mais estreito e compacto, lista de
+  espera com até **8 músicas** (título em 1 linha), QR legível sem
+  desperdício e vídeo em tela cheia como antes.
+- Sem mudança nas regras do Firestore: publicar só o site.
 
 ---
 
@@ -36,9 +55,10 @@ fica guardada.
 1. Abra o `index.html` no navegador do celular ou do computador.
 2. Vai aparecer o aviso **"Modo teste local — ainda não sincroniza
    aparelhos"**. É esperado.
-3. Na visão **Dono**, configure modo/preço/Pix e cadastre a playlist da
-   casa. Na visão **Cliente**, peça uma música. Aprove no **Dono** e veja
-   no **Telão** (toque em **Iniciar telão**).
+3. Abra o endereço **#dono** (tela do **Administrador**), configure
+   modo/preço/Pix e cadastre a playlist da casa. No **#cliente**, peça uma
+   música. Aprove no **Administrador** e veja no **#telao** (toque em
+   **Iniciar telão**).
 4. Tudo fica salvo só naquele aparelho. Serve para conhecer e treinar,
    não para a festa.
 
