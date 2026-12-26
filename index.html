@@ -13,6 +13,7 @@
   --ouro:#e8b93c; --ouro2:#f6d365; --ouro-texto:#1a1405;
   --verde:#3ecf6e; --vermelho:#ff5a5a; --azul:#5ab0ff;
   --raio:16px;
+  --largura-painel-telao:clamp(240px,23vw,320px);
 }
 *{box-sizing:border-box}
 input,select,textarea,button{min-width:0}
@@ -219,9 +220,9 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
 .player-caixa iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .telao-painel{
   position:absolute;left:0;top:0;bottom:0;z-index:5;
-  width:clamp(240px,23vw,320px);
+  width:var(--largura-painel-telao);
   display:flex;flex-direction:column;gap:8px;
-  padding:14px 14px 325px;overflow-y:auto;overscroll-behavior:contain;
+  padding:14px 14px 408px;overflow-y:auto;overscroll-behavior:contain;
   background:linear-gradient(90deg,rgba(6,6,9,.92) 0%,rgba(6,6,9,.84) 78%,rgba(6,6,9,.55) 100%);
   border-right:1px solid rgba(232,185,60,.55);
   transition:transform .25s ease;
@@ -240,18 +241,20 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
 .fila-telao .pos{font-weight:900;color:var(--ouro2);text-align:center;font-size:14px}
 .fila-telao .item .titulo{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fila-telao .quem{color:var(--suave);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px}
-/* v1.10: QR do cliente FIXO no canto inferior esquerdo do telão —
-   sempre visível, mesmo com o painel oculto, sem rolar com a lista */
+/* v1.10/v1.11: QR do cliente FIXO no canto inferior esquerdo do telão —
+   sempre visível, mesmo com o painel oculto, sem rolar com a lista.
+   v1.11: card com 95% da largura da barra lateral, centralizado nela */
 .telao-qr{
-  position:fixed;left:14px;bottom:14px;z-index:9;width:232px;
+  position:fixed;left:calc(var(--largura-painel-telao) * 0.025);bottom:12px;z-index:9;
+  width:calc(var(--largura-painel-telao) * 0.95);
   background:#fff;color:#14141c;border-radius:16px;
-  padding:12px 12px 10px;text-align:center;
+  padding:10px;text-align:center;
   box-shadow:0 10px 34px rgba(0,0,0,.55);
 }
 .telao-qr h2{margin:0;font-size:20px;line-height:1.15;color:#14141c}
 .telao-qr p{color:#44444f;margin:2px 0 0;font-size:13px;font-weight:600}
 .telao-qr .qr-caixa{margin:6px 0 2px}
-.telao-qr .qr-caixa canvas{width:208px;max-width:100%;padding:4px;background:#fff}
+.telao-qr .qr-caixa canvas{width:100%;height:auto;display:block;padding:4px;background:#fff}
 #link-cliente-telao{word-break:break-all;color:#55555f;font-size:11px;margin:2px 0 0}
 .telao-controles{
   position:absolute;top:12px;right:12px;z-index:8;display:flex;gap:8px;
@@ -268,26 +271,23 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
 }
 .iniciar-telao button{max-width:420px;min-height:72px;font-size:24px}
 @media(max-width:700px){
-  .telao-painel{width:min(68vw,260px);padding:10px 10px 275px}
+  :root{--largura-painel-telao:min(68vw,260px)}
+  .telao-painel{padding:10px 10px 358px}
   .tocando-agora{font-size:21px}
-  .telao-qr{left:10px;bottom:10px;width:188px;padding:10px}
+  .telao-qr{bottom:10px;padding:8px}
   .telao-qr h2{font-size:18px}
-  .telao-qr .qr-caixa canvas{width:164px}
   .iniciar-telao{padding:16px}
   .telao-controles{flex-wrap:wrap;justify-content:flex-end;max-width:70vw}
 }
 @media(max-height:820px){
-  .telao-painel{padding-bottom:293px}
-  .telao-qr{width:200px}
-  .telao-qr .qr-caixa canvas{width:176px}
+  .telao-painel{padding-bottom:400px}
   .tocando-agora{font-size:19px}
 }
 @media(max-height:500px){
-  .telao-painel{gap:8px;padding:12px 14px 222px}
+  .telao-painel{gap:8px;padding:12px 14px 300px}
   .telao-marca{font-size:20px}
   .tocando-agora{font-size:19px}
-  .telao-qr{width:172px}
-  .telao-qr .qr-caixa canvas{width:148px}
+  .telao-qr{padding:8px}
   .telao-qr h2{font-size:18px}
   .telao-qr p,#link-cliente-telao{display:none}
 }
@@ -578,13 +578,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.10 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.11 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.10 — Peça sua música (jukebox do bar/festa)
+   euDj v1.11 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -602,7 +602,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.10";
+const VERSAO = "1.11";
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
