@@ -541,7 +541,7 @@ button.btn:disabled{opacity:.68;filter:saturate(.55)}
       <label for="dono-senha">Senha</label>
       <input type="password" id="dono-senha" autocomplete="current-password" placeholder="Sua senha">
       <button type="button" class="btn mt" id="btn-dono-entrar">Entrar</button>
-      <button type="button" class="btn sec mt" id="btn-dono-criar-admin" hidden>Criar primeiro administrador</button>
+      <button type="button" class="link-discreto" id="btn-dono-criar-admin" hidden>Criar administrador</button>
       <button type="button" class="link-discreto" id="link-primeiro-acesso" hidden>Primeiro acesso</button>
       <p id="dono-login-erro" style="color:var(--vermelho);font-weight:700"></p>
     </div>
@@ -657,13 +657,13 @@ button.btn:disabled{opacity:.68;filter:saturate(.55)}
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.20 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.21 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.20 — Peça sua música (jukebox do bar/festa)
+   euDj v1.21 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -681,7 +681,28 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.20";
+const VERSAO = "1.21";
+/* v1.21: último login (só o e-mail) salvo neste aparelho p/ já vir preenchido.
+   Senha NUNCA é salva aqui. */
+const CHAVE_ULTIMO_LOGIN = "eudj_ultimo_login";
+function salvarUltimoLogin(email){
+  email = String(email || "").trim();
+  if(!email) return;
+  try{ localStorage.setItem(CHAVE_ULTIMO_LOGIN, email); }catch(e){}
+  ["dono-email","telao-email"].forEach(function(id){
+    const campo = document.getElementById(id);
+    if(campo && !campo.value) campo.value = email;
+  });
+}
+function preencherUltimoLogin(){
+  let email = "";
+  try{ email = localStorage.getItem(CHAVE_ULTIMO_LOGIN) || ""; }catch(e){}
+  if(!email) return;
+  ["dono-email","telao-email"].forEach(function(id){
+    const campo = document.getElementById(id);
+    if(campo && !campo.value) campo.value = email;
+  });
+}
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
@@ -3146,6 +3167,7 @@ $("btn-telao-entrar").addEventListener("click", async function(){
   $("telao-login-erro").textContent = "";
   try{
     await loja.entrarDono($("telao-email").value.trim(), $("telao-senha").value);
+    salvarUltimoLogin($("telao-email").value);
     $("telao-senha").value = "";
     telaoEsconderAviso();
     toast("Administrador confirmado neste aparelho. Agora inicie o telão.");
@@ -3202,7 +3224,7 @@ $("link-primeiro-acesso").addEventListener("click", function(){
 });
 $("btn-dono-entrar").addEventListener("click", async function(){
   $("dono-login-erro").textContent = "";
-  try{ await loja.entrarDono($("dono-email").value.trim(), $("dono-senha").value); toast("Bem-vindo, dono."); }
+  try{ await loja.entrarDono($("dono-email").value.trim(), $("dono-senha").value); salvarUltimoLogin($("dono-email").value); toast("Bem-vindo, dono."); }
   catch(e){ $("dono-login-erro").textContent = e.message && e.message.indexOf("administradora")>=0 ? e.message : erroSimples(e); }
 });
 $("btn-dono-criar-admin").addEventListener("click", async function(){
@@ -3211,6 +3233,7 @@ $("btn-dono-criar-admin").addEventListener("click", async function(){
   if(!email || senha.length < 6){ $("dono-login-erro").textContent = "Informe e-mail e uma senha com pelo menos 6 caracteres."; return; }
   try{
     await loja.criarPrimeiroAdmin(email, senha);
+    salvarUltimoLogin(email);
     donoModoCriar = false;
     configFormPreenchido = false;
     toast("Primeiro administrador criado. Agora confira as configurações.");
@@ -3222,6 +3245,7 @@ $("btn-dono-sair").addEventListener("click", async function(){
 });
 
 /* ---------------- início ---------------- */
+preencherUltimoLogin();
 trocarVisao(visaoDaURL(), false);
 (async function iniciar(){
   const temConfig = FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.appId;
