@@ -346,6 +346,49 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
 .imprimir-logo{display:flex;align-items:center;justify-content:center;gap:10px;font-size:38px;font-weight:900;color:#111}
 .imprimir-logo .dj{color:#0099b8}
 .imprimir-eq{height:40px;width:auto}
+
+/* ---- v1.19: UX+UI (skills ux_design/ui_design, 2026-12-27) ----
+   Bar escuro, celular do cliente, caixa com pressa: borda visível,
+   foco visível, toque que responde na hora, texto pequeno maior,
+   área segura do aparelho e um destaque por tela. Sem regra nova. */
+:root{--linha:#6f6a80; --suave:#c9c2b2}
+input[type=search],input[type=url]{
+  width:100%;min-height:54px;border-radius:12px;border:1px solid var(--linha);
+  background:var(--bg2);color:var(--texto);font-size:17px;padding:12px 14px;
+  -webkit-appearance:none;appearance:none}
+.wrap{padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+.card{margin:16px 0}
+.lista{gap:12px}
+button.btn,nav.visoes button,.telao-controles button,.selecao-lista button,
+.ver-codigo summary,details.card summary,.btn-engrenagem{
+  transition:transform .08s ease,filter .08s ease}
+button.btn:active:not(:disabled),nav.visoes button:active,
+.telao-controles button:active,.selecao-lista button:active,
+.ver-codigo summary:active,.btn-engrenagem:active{transform:scale(.98);filter:brightness(1.08)}
+button:focus-visible,summary:focus-visible,a:focus-visible{
+  outline:3px solid var(--ouro2);outline-offset:2px}
+input:focus,select:focus,textarea:focus{
+  border-color:var(--ouro2);box-shadow:0 0 0 3px rgba(246,211,101,.35)}
+button.btn:disabled{opacity:.68;filter:saturate(.55)}
+.check{min-height:48px}
+.check input{width:30px;height:30px}
+.fila-linha .quem{font-size:14px}
+.fila-linha.tocando .pos{font-size:12px;padding:4px 10px}
+.item .detalhe{font-size:15px}
+.telao-rotulo{font-size:12px}
+#telao-detalhe{font-size:15px}
+.fila-telao .quem{font-size:13px}
+.rodape{font-size:14px}
+.link-discreto{font-size:14px}
+.copia-cola{font-size:14px}
+.estado-vazio{font-size:16px;padding:24px 12px}
+.selecao-pix{bottom:calc(12px + env(safe-area-inset-bottom))}
+.toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}
+.codigo,.comprovante .codigo-grande,.selecao-total{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+  button.btn:active:not(:disabled),nav.visoes button:active{transform:none}
+}
 </style>
 </head>
 <body>
@@ -382,7 +425,7 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
       <div class="linha2">
         <div>
           <label for="cliente-nome">Seu nome (opcional)</label>
-          <input type="text" id="cliente-nome" maxlength="30" autocomplete="off" placeholder="Ex.: Maria">
+          <input type="text" id="cliente-nome" maxlength="30" autocomplete="name" enterkeyhint="next" placeholder="Ex.: Maria">
         </div>
         <div>
           <label for="cliente-mesa">Mesa (opcional)</label>
@@ -391,14 +434,14 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
       </div>
       <label for="busca-texto">Buscar música ou artista</label>
       <div class="linha-busca">
-        <input type="text" id="busca-texto" maxlength="80" autocomplete="off" placeholder="Nome da música">
+        <input type="search" id="busca-texto" maxlength="80" autocomplete="off" enterkeyhint="search" placeholder="Nome da música">
         <button type="button" class="btn" id="btn-buscar">Buscar</button>
       </div>
       <p id="busca-aviso" hidden></p>
       <div class="lista" id="busca-resultados"></div>
       <label for="link-youtube">Ou cole o link do YouTube</label>
       <div class="linha-busca">
-        <input type="text" id="link-youtube" autocomplete="off" placeholder="youtube.com/watch?v=…">
+        <input type="url" id="link-youtube" inputmode="url" autocomplete="off" enterkeyhint="go" placeholder="youtube.com/watch?v=…">
         <button type="button" class="btn sec" id="btn-usar-link">Usar link</button>
       </div>
       <div class="lista" id="link-previa"></div>
@@ -522,7 +565,7 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
         <video id="camera-qr" playsinline muted hidden></video>
         <label for="liberar-codigo">Ou digite o código de 6 números</label>
         <div class="liberar-linha">
-          <input type="text" id="liberar-codigo" maxlength="6" autocomplete="off" inputmode="numeric" pattern="[0-9]*" placeholder="123456">
+          <input type="text" id="liberar-codigo" maxlength="6" autocomplete="one-time-code" inputmode="numeric" enterkeyhint="search" pattern="[0-9]*" placeholder="123456">
           <button type="button" class="btn sec" id="btn-buscar-codigo">Buscar</button>
         </div>
         <p class="liberar-msg" id="liberar-msg"></p>
@@ -587,7 +630,7 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
         <p>Sem pedidos aprovados, o telão toca esta playlist automaticamente. Chegou pedido aprovado, ele interrompe a casa; quando a fila acaba, a playlist volta sozinha. Também aparece para o cliente escolher.</p>
         <label for="catalogo-link">Link do YouTube</label>
         <div class="linha-busca">
-          <input type="text" id="catalogo-link" autocomplete="off" placeholder="youtube.com/watch?v=…">
+          <input type="url" id="catalogo-link" inputmode="url" autocomplete="off" enterkeyhint="go" placeholder="youtube.com/watch?v=…">
           <button type="button" class="btn" id="btn-catalogo-add">Adicionar</button>
         </div>
         <div class="lista" id="catalogo-dono"></div>
@@ -614,13 +657,13 @@ body.modo-telao header.topo,body.modo-telao nav.visoes,body.modo-telao .rodape{d
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.18 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.19 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.18 — Peça sua música (jukebox do bar/festa)
+   euDj v1.19 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -638,7 +681,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.18";
+const VERSAO = "1.19";
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
