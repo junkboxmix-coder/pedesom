@@ -657,13 +657,13 @@ button.btn:disabled{opacity:.68;filter:saturate(.55)}
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.19 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.20 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.19 — Peça sua música (jukebox do bar/festa)
+   euDj v1.20 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -681,7 +681,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.19";
+const VERSAO = "1.20";
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
@@ -2165,15 +2165,15 @@ async function finalizarSelecaoPix(forma){
     selecaoPix = [];
     renderizarSelecaoPix();
     toast(forma === "dinheiro"
-      ? "Pedido criado. Pague em dinheiro no caixa e mostre o código do comprovante abaixo."
+      ? "Pedido criado. Pague em dinheiro no caixa e mostre o código em Meus pedidos."
       : pixAutomaticoLigado()
       ? (qtd > 1
-          ? "Pedido criado com " + qtd + " músicas. Pague o Pix abaixo: confirma sozinho e entra na fila."
-          : "Pedido criado. Pague o Pix abaixo: confirma sozinho e entra na fila.")
+          ? "Pedido criado com " + qtd + " músicas. Pague o Pix em Meus pedidos: confirma sozinho e entra na fila."
+          : "Pedido criado. Pague o Pix em Meus pedidos: confirma sozinho e entra na fila.")
       : (qtd > 1
-          ? "Pedido criado com " + qtd + " músicas. Pague o Pix abaixo e mostre o código no caixa."
-          : "Pedido criado. Pague o Pix abaixo e mostre o código no caixa."));
-    $("meus-pedidos").scrollIntoView({behavior:"smooth", block:"start"});
+          ? "Pedido criado com " + qtd + " músicas. Pague o Pix em Meus pedidos e mostre o código no caixa."
+          : "Pedido criado. Pague o Pix em Meus pedidos e mostre o código no caixa."));
+    // v1.20: sem rolagem ao pedir — só toast, cliente fica onde está.
   }catch(e){
     toast(erroSimples(e)); // seleção fica guardada para tentar de novo
   }finally{
@@ -2197,7 +2197,7 @@ async function pedirMusica(musica, origem){
       toast("Pedido enviado. Aguardando o administrador aprovar.");
     else
       toast("Pedido na fila.");
-    $("meus-pedidos").scrollIntoView({behavior:"smooth", block:"start"});
+    // v1.20: sem rolagem ao pedir — só toast, cliente fica onde está.
   }catch(e){ toast(erroSimples(e)); }
 }
 async function buscarYouTube(){
