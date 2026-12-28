@@ -1,4 +1,4 @@
-# euDj v1.18 — Peça sua música (jukebox do bar/festa)
+# euDj v1.22 — Peça sua música (jukebox do bar/festa)
 
 Sistema de pedidos de música para bar/festa: o cliente escaneia o QR, pede
 pelo celular, o administrador aprova no caixa e a música toca no telão (YouTube
@@ -20,6 +20,29 @@ fica guardada.
 > sincronizando**. Sem o `firebaseConfig` preenchido, o sistema abre em
 > **modo teste local** (um aparelho só, aviso na tela). Só vira sistema de
 > verdade depois dos passos abaixo, com publicação conferida no link.
+
+## Novidades da v1.22 — pacote de acesso fácil (só site + arquivos novos)
+
+- **Atalho na tela inicial (PWA):** no Android/Chrome, quando o navegador
+  oferece, aparece o botão discreto **Adicionar euDj à tela inicial** na
+  tela do cliente; o atalho abre direto no pedido (#cliente), com ícone
+  do equalizador neon. No iPhone/Safari aparece a instrução curta:
+  **Compartilhar → Adicionar à Tela de Início**. Nunca aparece no telão
+  nem como popup. Arquivos novos para publicar junto: `manifest.webmanifest`,
+  `sw.js`, `icone-192.png`, `icone-512.png` e `versao.json`.
+- **Service worker sem prender versão velha:** a página e o `versao.json`
+  são sempre buscados na rede primeiro; o cache guarda só ícone e
+  manifest. Foi cache de versão velha que prendeu a TV — aqui não repete.
+- **Nome e mesa lembrados:** o cliente digita uma vez e já vem preenchido
+  no próximo pedido, editável a qualquer hora. O link discreto
+  **Apagar meu nome e mesa deste aparelho** limpa na hora (aparelho
+  emprestado/compartilhado). Nada sensível é guardado.
+- **Telão se atualiza sozinho:** a cada 5 minutos o telão confere o
+  `versao.json`; havendo versão nova, ele recarrega **só entre músicas**
+  (fila vazia/aguardando), nunca no meio de uma música, sem loop de
+  recarregamento, e tenta retomar iniciado sozinho — se o navegador
+  exigir toque para liberar o som, mostra **Iniciar telão** claro.
+  Ao publicar versão nova, subir também o `versao.json` com o número dela.
 
 ## Novidades da v1.18
 

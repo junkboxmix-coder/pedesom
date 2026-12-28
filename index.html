@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>euDj — Peça sua música</title>
 <meta name="description" content="euDj — peça sua música pelo celular e veja a fila no telão.">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="euDj">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20128%20128%27%3E%3Crect%20width%3D%27128%27%20height%3D%27128%27%20rx%3D%2728%27%20fill%3D%27%230b0b0d%27%2F%3E%3Cg%20transform%3D%27translate%2817%2C30%29%20scale%280.93%29%27%3E%3Crect%20x%3D%220%22%20y%3D%2246%22%20width%3D%2213%22%20height%3D%2234%22%20rx%3D%226.5%22%20fill%3D%22%2300dcff%22%2F%3E%3Crect%20x%3D%2222%22%20y%3D%2221%22%20width%3D%2213%22%20height%3D%2259%22%20rx%3D%226.5%22%20fill%3D%22%23785aff%22%2F%3E%3Crect%20x%3D%2244%22%20y%3D%220%22%20width%3D%2213%22%20height%3D%2280%22%20rx%3D%226.5%22%20fill%3D%22%23ff3cbe%22%2F%3E%3Crect%20x%3D%2266%22%20y%3D%2228%22%20width%3D%2213%22%20height%3D%2252%22%20rx%3D%226.5%22%20fill%3D%22%23ffaa28%22%2F%3E%3Crect%20x%3D%2288%22%20y%3D%2243%22%20width%3D%2213%22%20height%3D%2237%22%20rx%3D%226.5%22%20fill%3D%22%2300e6a0%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style>
 :root{
@@ -380,6 +387,11 @@ button.btn:disabled{opacity:.68;filter:saturate(.55)}
 .fila-telao .quem{font-size:13px}
 .rodape{font-size:14px}
 .link-discreto{font-size:14px}
+.acesso-facil{margin:14px 0 0;text-align:center}
+.acesso-facil p{margin:6px 0;color:var(--suave);font-size:14px}
+.btn-instalar{min-height:48px;padding:10px 18px;border-radius:999px;border:1px solid var(--linha);background:var(--card2);color:var(--texto);font-weight:800;font-size:15px;cursor:pointer}
+.btn-instalar:focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
+.link-apagar-identidade{background:none;border:0;color:var(--suave);font-size:13px;text-decoration:underline;cursor:pointer;min-height:44px;padding:8px}
 .copia-cola{font-size:14px}
 .estado-vazio{font-size:16px;padding:24px 12px}
 .selecao-pix{bottom:calc(12px + env(safe-area-inset-bottom))}
@@ -445,6 +457,11 @@ button.btn:disabled{opacity:.68;filter:saturate(.55)}
         <button type="button" class="btn sec" id="btn-usar-link">Usar link</button>
       </div>
       <div class="lista" id="link-previa"></div>
+      <div class="acesso-facil">
+        <button type="button" class="btn-instalar" id="btn-instalar" hidden>Adicionar euDj à tela inicial</button>
+        <p id="instalar-iphone" hidden>Para abrir rápido na próxima: toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p>
+        <button type="button" class="link-apagar-identidade" id="btn-apagar-identidade" hidden>Apagar meu nome e mesa deste aparelho</button>
+      </div>
     </div>
 
     <div class="card">
@@ -657,13 +674,13 @@ button.btn:disabled{opacity:.68;filter:saturate(.55)}
     <p id="imprimir-link"></p>
   </div>
 
-  <p class="rodape">euDj v1.21 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
+  <p class="rodape">euDj v1.22 — o sistema organiza os pedidos; a música toca incorporada do YouTube, sem baixar nada. ECAD e YouTube Premium são responsabilidade da casa.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
 /* ============================================================
-   euDj v1.21 — Peça sua música (jukebox do bar/festa)
+   euDj v1.22 — Peça sua música (jukebox do bar/festa)
    ------------------------------------------------------------
    COLE AQUI o firebaseConfig do projeto Firebase PRÓPRIO do
    euDj (veja README-INSTALACAO.md). O firebaseConfig web
@@ -681,7 +698,7 @@ const FIREBASE_CONFIG = {
   appId: "1:701895891995:web:390a9a40537ab72251acbe"
 };
 const BAR_ID = "principal"; // v1: um bar/festa. Preparado para multi-bar depois.
-const VERSAO = "1.21";
+const VERSAO = "1.22";
 /* v1.21: último login (só o e-mail) salvo neste aparelho p/ já vir preenchido.
    Senha NUNCA é salva aqui. */
 const CHAVE_ULTIMO_LOGIN = "eudj_ultimo_login";
@@ -703,6 +720,123 @@ function preencherUltimoLogin(){
     if(campo && !campo.value) campo.value = email;
   });
 }
+/* v1.22 acesso fácil: nome/mesa lembrados neste aparelho (editáveis,
+   apagáveis; nada sensível), atalho na tela inicial e telão que se
+   atualiza sozinho entre músicas. */
+const CHAVE_IDENTIDADE = "eudj_cliente_nome_mesa";
+function carregarIdentidadeCliente(){
+  try{
+    const dados = JSON.parse(localStorage.getItem(CHAVE_IDENTIDADE) || "null");
+    if(dados){
+      if(dados.nome && !$("cliente-nome").value) $("cliente-nome").value = String(dados.nome).slice(0,30);
+      if(dados.mesa && !$("cliente-mesa").value) $("cliente-mesa").value = String(dados.mesa).slice(0,10);
+    }
+  }catch(e){}
+  atualizarBotaoApagarIdentidade();
+}
+function salvarIdentidadeCliente(){
+  const nome = $("cliente-nome").value.trim().slice(0,30);
+  const mesa = $("cliente-mesa").value.trim().slice(0,10);
+  try{
+    if(nome || mesa) localStorage.setItem(CHAVE_IDENTIDADE, JSON.stringify({nome:nome, mesa:mesa}));
+    else localStorage.removeItem(CHAVE_IDENTIDADE);
+  }catch(e){}
+  atualizarBotaoApagarIdentidade();
+}
+function apagarIdentidadeCliente(){
+  try{ localStorage.removeItem(CHAVE_IDENTIDADE); }catch(e){}
+  $("cliente-nome").value = ""; $("cliente-mesa").value = "";
+  atualizarBotaoApagarIdentidade();
+  toast("Nome e mesa apagados deste aparelho.");
+}
+function atualizarBotaoApagarIdentidade(){
+  const btn = $("btn-apagar-identidade");
+  if(!btn) return;
+  let tem = false;
+  try{ tem = !!localStorage.getItem(CHAVE_IDENTIDADE); }catch(e){}
+  btn.hidden = !tem;
+}
+let promptInstalar = null;
+function configurarInstalacao(){
+  const btn = $("btn-instalar");
+  const jaInstalado = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches
+    || window.navigator.standalone === true;
+  if(jaInstalado) return;
+  window.addEventListener("beforeinstallprompt", function(ev){
+    ev.preventDefault();
+    promptInstalar = ev;
+    if(btn) btn.hidden = false;
+  });
+  window.addEventListener("appinstalled", function(){
+    promptInstalar = null;
+    if(btn) btn.hidden = true;
+    const dica = $("instalar-iphone"); if(dica) dica.hidden = true;
+  });
+  const ua = window.navigator.userAgent || "";
+  const ehIPhone = /iPhone|iPad|iPod/.test(ua);
+  const ehSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+  if(ehIPhone && ehSafari){
+    const dica = $("instalar-iphone");
+    if(dica) dica.hidden = false;
+  }
+}
+async function instalarAtalho(){
+  if(!promptInstalar) return;
+  const prompt = promptInstalar;
+  promptInstalar = null;
+  try{
+    prompt.prompt();
+    const escolha = await prompt.userChoice;
+    if(escolha && escolha.outcome === "accepted") $("btn-instalar").hidden = true;
+  }catch(e){}
+}
+function registrarServiceWorker(){
+  if(!("serviceWorker" in navigator)) return;
+  if(location.protocol !== "https:" && location.hostname !== "localhost") return;
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
+/* Telão se atualiza sozinho: confere versao.json de tempos em tempos
+   e recarrega SÓ em momento seguro (nada tocando, sem avanço pendente).
+   Nunca no meio da música; sem loop (uma tentativa por versão). */
+let versaoNovaPendente = null;
+function telaoMomentoSeguroParaAtualizar(){
+  return visaoAtual === "telao" && !telaoAtual && !telaoAvancando && !telaoTravado;
+}
+async function verificarVersaoNovaTelao(){
+  if(visaoAtual !== "telao") return null;
+  try{
+    const resp = await fetch("versao.json?cb=" + Date.now(), {cache:"no-store"});
+    if(!resp.ok) return null;
+    const dados = await resp.json();
+    const nova = dados && String(dados.versao || "");
+    if(nova && nova !== VERSAO){
+      versaoNovaPendente = nova;
+      tentarAtualizarTelao();
+    }
+    return nova || null;
+  }catch(e){ return null; }
+}
+function tentarAtualizarTelao(){
+  if(!versaoNovaPendente || !telaoMomentoSeguroParaAtualizar()) return false;
+  try{
+    const jaTentou = sessionStorage.getItem("eudj_atualizou_para");
+    if(jaTentou === versaoNovaPendente) return false; // sem loop de reload
+    sessionStorage.setItem("eudj_atualizou_para", versaoNovaPendente);
+    if(telaoIniciado) sessionStorage.setItem("eudj_telao_iniciado", "1");
+  }catch(e){}
+  const destino = location.pathname + "?v=" + versaoNovaPendente.replace(/\./g,"") + "#telao";
+  location.replace(destino);
+  return true;
+}
+function retomarTelaoAposAtualizar(){
+  let retomar = false;
+  try{
+    retomar = sessionStorage.getItem("eudj_telao_iniciado") === "1";
+    sessionStorage.removeItem("eudj_telao_iniciado");
+  }catch(e){}
+  if(retomar && visaoAtual === "telao") iniciarTelao();
+}
+
 /* Pix automático (Mercado Pago via Cloudflare Worker):
    vazio = confirmação manual atual, sem mudar nada.
    Preenchido com a URL do Worker (ex.: "https://eudj-pix.SEUUSUARIO.workers.dev"),
@@ -2790,6 +2924,9 @@ function telaoTocar(videoId, titulo, canal, pedidoId, permitirRepetirCasa){
 /* Vigia: se o evento de fim do player não disparar (TV Samsung), avança
    pelo relógio do player ou pela duração conhecida + margem. */
 function telaoVigia(){
+  if(versaoNovaPendente && telaoMomentoSeguroParaAtualizar()){
+    tentarAtualizarTelao(); return;
+  }
   if(!telaoIniciado || !ytPronto) return;
   // flag presa (escrita pendurada): solta depois de 12s; o retry assume
   if(telaoAvancando && Date.now() - telaoAvancandoDesde > 12000) telaoAvancando = false;
@@ -3244,8 +3381,19 @@ $("btn-dono-sair").addEventListener("click", async function(){
   catch(e){ toast(erroSimples(e)); }
 });
 
+$("cliente-nome").addEventListener("input", salvarIdentidadeCliente);
+$("cliente-mesa").addEventListener("input", salvarIdentidadeCliente);
+$("btn-apagar-identidade").addEventListener("click", apagarIdentidadeCliente);
+$("btn-instalar").addEventListener("click", instalarAtalho);
+
 /* ---------------- início ---------------- */
 preencherUltimoLogin();
+carregarIdentidadeCliente();
+configurarInstalacao();
+registrarServiceWorker();
+setInterval(verificarVersaoNovaTelao, 5*60*1000);
+setTimeout(verificarVersaoNovaTelao, 15000);
+setTimeout(retomarTelaoAposAtualizar, 800);
 trocarVisao(visaoDaURL(), false);
 (async function iniciar(){
   const temConfig = FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.appId;
@@ -3289,7 +3437,10 @@ window.__pedesom = {
   getTelaoUltimoErroAvanco: function(){ return telaoUltimoErroAvanco; },
   getTelaoProximaTentativaEm: function(){ return telaoProximaTentativaEm; },
   getTelaoAvancando: function(){ return telaoAvancando; },
-  getTelaoEncerrados: function(){ return Object.assign({}, telaoEncerrados); }
+  getTelaoEncerrados: function(){ return Object.assign({}, telaoEncerrados); },
+  verificarVersaoNovaTelao, tentarAtualizarTelao, telaoMomentoSeguroParaAtualizar,
+  getVersaoNovaPendente: function(){ return versaoNovaPendente; },
+  carregarIdentidadeCliente, salvarIdentidadeCliente, apagarIdentidadeCliente
 };
 </script>
 </body>
